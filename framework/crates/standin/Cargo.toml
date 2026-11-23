@@ -1,0 +1,25 @@
+[package]
+name = "spatie-laravel-standin"
+description = "Local test runtime for provisional Rust package contracts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "standin-artisan"
+path = "src/main.rs"
+
+[dependencies]
+spatie-laravel-contracts = { path = "../contracts" }
+serde.workspace = true
+serde_json.workspace = true
+rusqlite = { version = "0.41.1", default-features = false, features = ["bundled"] }
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
