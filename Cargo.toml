@@ -6,6 +6,12 @@ rust-version = "1.89"
 description = "Associate users with roles and permissions"
 license = "MIT"
 publish = false
+authors = ["Spatie <info@spatie.be>"]
+repository = "https://github.com/spatie/laravel-permission-rust"
+documentation = "https://github.com/spatie/laravel-permission-rust/tree/main/docs"
+readme = "README.md"
+keywords = ["spatie", "permissions", "roles"]
+categories = ["authentication"]
 
 [dependencies]
 jiff = { version = "0.2", default-features = false, features = ["std"] }
@@ -40,3 +46,7 @@ thiserror = "2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+strip = true
