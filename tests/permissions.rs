@@ -936,6 +936,48 @@ fn concurrent_assignments_are_serialized_without_duplicate_pivots() {
 }
 
 #[test]
+fn shared_cache_does_not_mix_databases_with_the_same_revision() {
+    let cache = Arc::new(MemoryCache::default());
+    let open = || {
+        let registrar = PermissionRegistrar::new(
+            SqliteDatabase::memory().unwrap(),
+            cache.clone(),
+            PermissionConfig::default(),
+        )
+        .unwrap();
+        registrar.migrate().unwrap();
+        registrar
+    };
+    let first = open();
+    let second = open();
+    first.create_permission("publish", "web").unwrap();
+    second.create_permission("read", "web").unwrap();
+    first
+        .user(subject("1"))
+        .unwrap()
+        .give_permission_to("publish")
+        .unwrap();
+    second
+        .user(subject("1"))
+        .unwrap()
+        .give_permission_to("read")
+        .unwrap();
+
+    for _ in 0..2 {
+        assert!(
+            first
+                .user(subject("1"))
+                .unwrap()
+                .has_permission_to("publish")
+                .unwrap()
+        );
+        let user = second.user(subject("1")).unwrap();
+        assert!(!user.check_permission_to("publish").unwrap());
+        assert!(user.has_permission_to("read").unwrap());
+    }
+}
+
+#[test]
 fn independent_registrars_notice_revocations_without_sharing_a_cache() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("permissions.sqlite");

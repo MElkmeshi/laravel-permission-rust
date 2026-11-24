@@ -151,6 +151,72 @@ fn model_guards_follow_configured_provider_order_and_allow_explicit_guard_select
 }
 
 #[test]
+fn migrating_an_existing_database_preserves_grants_and_is_repeatable() {
+    let mut database = SqliteDatabase::memory().unwrap();
+    database
+        .migrate(&[&spatie_permission::CreatePermissionTables(
+            PermissionConfig::default(),
+        )])
+        .unwrap();
+    database.drop_table("permission_cache_versions").unwrap();
+    database
+        .create_table(&Table {
+            name: "permission_cache_versions".into(),
+            columns: vec![Column {
+                name: "revision".into(),
+                kind: ColumnType::Integer,
+                nullable: false,
+            }],
+            unique: vec![],
+        })
+        .unwrap();
+    database
+        .insert(
+            "permission_cache_versions",
+            &serde_json::from_value(json!({"revision": 2})).unwrap(),
+        )
+        .unwrap();
+    database
+        .insert(
+            "permissions",
+            &serde_json::from_value(json!({"name":"edit", "guard_name":"web"})).unwrap(),
+        )
+        .unwrap();
+    database
+        .insert(
+            "model_has_permissions",
+            &serde_json::from_value(
+                json!({"permission_id":1,"model_type":"User","model_id":"7","team_id":""}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let registrar = PermissionRegistrar::new(
+        database,
+        Arc::new(MemoryCache::default()),
+        PermissionConfig::default(),
+    )
+    .unwrap();
+    for _ in 0..2 {
+        registrar.migrate().unwrap();
+        let user = registrar.user(Subject::new("User", "7", "web")).unwrap();
+        assert!(user.has_permission_to("edit").unwrap());
+    }
+    registrar
+        .user(Subject::new("User", "7", "web"))
+        .unwrap()
+        .revoke_permission_to("edit")
+        .unwrap();
+    assert!(
+        !registrar
+            .user(Subject::new("User", "7", "web"))
+            .unwrap()
+            .has_permission_to("edit")
+            .unwrap()
+    );
+}
+
+#[test]
 fn team_upgrade_preserves_legacy_assignments_and_enables_team_scoped_uniqueness() {
     let mut database = SqliteDatabase::memory().unwrap();
     for (table, columns) in [

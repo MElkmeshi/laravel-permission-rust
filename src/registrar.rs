@@ -20,6 +20,8 @@ pub(crate) struct State<'db> {
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Snapshot {
     revision: i64,
+    #[serde(default)]
+    namespace: String,
     context: String,
     pub permissions: Vec<Permission>,
     pub roles: Vec<Role>,
@@ -226,11 +228,28 @@ impl<'db> Registrar<'db> {
 
     pub fn migrate(&self) -> Result<()> {
         let mut state = self.lock()?;
-        state
-            .database
-            .migrate(&[&CreatePermissionTables(self.config.clone())])?;
+        state.database.migrate(&[
+            &CreatePermissionTables(self.config.clone()),
+            &crate::schema::AddCacheNamespace(&self.config.table_names.cache_versions),
+        ])?;
         self.cache.forget(&self.config.cache_key)?;
         Ok(())
+    }
+
+    pub fn upgrade_teams(&self) -> Result<()> {
+        if !self.config.teams {
+            return Err(Error::TeamsNotEnabled);
+        }
+        self.lock()?
+            .database
+            .migrate(&[&crate::schema::AddCacheNamespace(
+                &self.config.table_names.cache_versions,
+            )])?;
+        let config = self.config.clone();
+        self.database(|database| {
+            database.migrate(&[&crate::AddTeamsFields(config.clone())])?;
+            Ok(())
+        })
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, State<'db>>> {
@@ -249,8 +268,10 @@ impl<'db> Registrar<'db> {
 
     pub(crate) fn snapshot(&self, database: &dyn Database) -> Result<Snapshot> {
         let names = &self.config.table_names;
+        let (revision, namespace) = self.cache_version(database)?;
         Ok(Snapshot {
-            revision: self.revision(database)?,
+            revision,
+            namespace,
             context: serde_json::to_string(&self.config)?,
             permissions: rows(database, &names.permissions, Attributes::new())?
                 .into_iter()
@@ -286,10 +307,11 @@ impl<'db> Registrar<'db> {
                     .get(&self.config.cache_key)?
                     .map(serde_json::from_value::<Snapshot>)
                     .transpose()?;
-                let revision = self.revision(database)?;
+                let (revision, namespace) = self.cache_version(database)?;
                 let snapshot = match cached {
                     Some(snapshot)
                         if snapshot.revision == revision
+                            && snapshot.namespace == namespace
                             && snapshot.context == serde_json::to_string(&self.config)? =>
                     {
                         snapshot
@@ -311,12 +333,16 @@ impl<'db> Registrar<'db> {
         output.expect("transaction callback runs once")
     }
 
-    fn revision(&self, database: &dyn Database) -> Result<i64> {
+    fn cache_version(&self, database: &dyn Database) -> Result<(i64, String)> {
         database
             .find(&self.config.table_names.cache_versions, 1)?
-            .and_then(|row| row.get("revision").and_then(Value::as_i64))
+            .and_then(|row| {
+                let revision = row.get("revision")?.as_i64()?;
+                let namespace = row.get("namespace")?.as_str()?.to_owned();
+                (!namespace.is_empty()).then_some((revision, namespace))
+            })
             .ok_or_else(|| {
-                Error::Invalid("permission cache revision is missing; run migrations".into())
+                Error::Invalid("permission cache version is missing; run migrations".into())
             })
     }
 
@@ -328,7 +354,8 @@ impl<'db> Registrar<'db> {
             let mut state = scoped.lock()?;
             let database = state.database.as_mut();
             let revision = self
-                .revision(database)?
+                .cache_version(database)?
+                .0
                 .checked_add(1)
                 .ok_or_else(|| Error::Invalid("permission cache revision overflow".into()))?;
             database.update(
