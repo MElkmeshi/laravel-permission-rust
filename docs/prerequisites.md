@@ -3,9 +3,9 @@ title: Prerequisites
 weight: 3
 ---
 
-## Laravel Version Compatibility
+## Toolchain and runtime
 
-This v1 port requires Rust 1.89 or newer and uses edition 2024. It targets the framework contracts bundled in `framework/`. No compatibility with an unreleased or unavailable framework is claimed.
+Requires Rust 1.89 or newer and edition 2024. The package-facing runtime contracts are bundled in `framework/`.
 
 ## User Model / Contract/Interface
 
@@ -24,17 +24,13 @@ impl Authenticatable for User {
 
 In the Installation instructions you'll see how to obtain the authorization handle with `registrar.for_model(&user)`. Your authentication adapter supplies a `Principal` and a stable model type; `Subject` combines that identity with its guard and optional team. The package does not authenticate your application users.
 
-## Must not have a [role] or [roles] property/relation, nor a [roles()] method
+## Authorization handles
 
-The PHP trait naming restriction does not apply. Rust authorization methods live on a separate handle, so your User model can have its own fields and methods without a trait collision.
-
-## Must not have a [permission] or [permissions] property/relation, nor a [permissions()] method
-
-The same applies to permission fields and methods. Use the registrar handle when you mean this package's assignments.
+Authorization methods live on a separate registrar handle. Your User model can have its own role and permission fields and methods without a trait collision. Use the handle to access this package's assignments.
 
 ## Config file
 
-This package uses `PermissionConfig`, not a published PHP config file. Construct the registrar with the final config before migrating or checking permissions.
+Construct the registrar with the final `PermissionConfig` before migrating or checking permissions.
 
 ## Database Schema Limitations
 

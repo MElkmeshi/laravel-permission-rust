@@ -1,13 +1,9 @@
 ---
-title: Passport Client Credentials Grant usage
+title: Client credentials
 weight: 12
 ---
 
-Passport itself is not ported or bundled. The permission package accepts non-user subjects, including an authenticated client supplied by your authentication adapter.
-
-## Install Passport
-
-For PHP applications, follow the [Passport documentation](https://laravel.com/docs/passport). There is no Rust Passport installation command provided by this package.
+The permission package accepts non-user subjects, including an authenticated client supplied by your authentication adapter. Validate the client's credentials before checking its permissions.
 
 ## Extend the Client model
 

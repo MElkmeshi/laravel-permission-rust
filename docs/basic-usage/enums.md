@@ -5,7 +5,7 @@ weight: 4
 
 ## Enum Prerequisites
 
-Rust enums do not have PHP's implicit `BackedEnum` interface. Implement `From<YourEnum> for Identifier` to pass your enum to assignment and checking methods. Creation methods take a name string.
+Implement `From<YourEnum> for Identifier` to pass your enum to assignment and checking methods. Creation methods take a name string.
 
 ## Code Requirements
 

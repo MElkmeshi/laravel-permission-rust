@@ -3,14 +3,14 @@ title: Installation
 weight: 4
 ---
 
-## Laravel Version Compatibility
+## Runtime requirements
 
-See the "Prerequisites" documentation page for compatibility details. This local v1 port targets the package-facing framework contracts bundled in `framework/`, not a published framework release.
+See [prerequisites](prerequisites.md) for toolchain, model and database requirements. The runtime contracts are bundled in `framework/`.
 
 ## Installing
 
 1. Consult the **Prerequisites** page for important considerations regarding your **User** models!
-2. Configuration is a `PermissionConfig` value; no `config/permission.php` file is published.
+2. Configuration is a `PermissionConfig` value owned by your application.
 3. You can **install the package via a Cargo path dependency**:
 
    ```toml

@@ -7,7 +7,7 @@ On small apps, most of the following will be moot, and unnecessary.
 
 Often we think in terms of "roles have permissions" so we lookup a Role, and call `role.give_permission_to()` to indicate what users with that role are allowed to do. This is perfectly fine!
 
-You can also lookup the permission and assign it to the role, like `permission.assign_role(role)`. The end result is the same. Do not assume the PHP package's relative performance carries over to these adapters; measure your workload.
+You can also lookup the permission and assign it to the role, like `permission.assign_role(role)`. The end result is the same. Measure your workload before choosing a query pattern.
 
 Also, because of the way this package enforces some protections for you, on large databases you may find that instead of creating permissions with:
 

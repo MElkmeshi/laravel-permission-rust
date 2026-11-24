@@ -14,6 +14,6 @@ ALL upgrades of this package should follow these steps:
 5. Custom methods. Review application adapters and custom wildcard implementations against the updated API.
 6. Contract/Interface updates. Check method signatures if you implement framework contracts.
 7. Apply any version-specific special updates.
-8. Review `PARITY.md` and the changelog.
+8. Review the changelog.
 
-This is the first Rust version. The PHP package's v1-v8 upgrade recipes are not migrations for this port. Existing PHP database records require an explicit data migration, including text user IDs, the global-team sentinel, and the cache revision table. No automatic PHP database importer is provided.
+When importing existing permission records, write an explicit data migration for text user IDs, the global-team sentinel and the cache revision table.

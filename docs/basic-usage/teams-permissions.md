@@ -62,9 +62,9 @@ router.priority(&["auth", "teams", "role", "permission", "bindings"])?;
 # Ok(()) }
 ```
 
-### Using LiveWire?
+### Frontend requests
 
-Livewire is a PHP integration and is not included. A Rust frontend must send the selected team through its authenticated request context. Do not trust a client-provided team ID without checking membership.
+Send the selected team through the authenticated request context. Do not trust a client-provided team ID without checking membership.
 
 ## Roles Creating
 

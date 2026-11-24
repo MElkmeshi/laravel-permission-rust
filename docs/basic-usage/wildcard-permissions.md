@@ -34,7 +34,7 @@ this is the common use-case, representing `{resource}.{action}.{target}`.
 
 > **NOTE: You must actually create the wildcarded permissions** (eg: `posts.create.1`) before you can assign them.
 
-> **NOTE: You must create any wildcard permission patterns** (eg: `posts.create.*`) before you can assign them. With wildcard checks enabled, a requested name does not have to exist as a separate record. This matches the PHP implementation, despite the older wording of this page.
+> **Create wildcard permission patterns** (for example, `posts.create.*`) before assigning them. With wildcard checks enabled, a requested name does not have to exist as a separate record.
 
 ## Using Wildcards
 
