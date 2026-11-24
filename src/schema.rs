@@ -6,35 +6,6 @@ use spatie_laravel_contracts::{
 
 pub struct CreatePermissionTables(pub PermissionConfig);
 
-pub(crate) struct AddCacheNamespace<'a>(pub &'a str);
-
-impl Migration for AddCacheNamespace<'_> {
-    fn name(&self) -> &'static str {
-        "add_permission_cache_namespace_v1"
-    }
-
-    fn up(&self, database: &mut dyn Database) -> Result<()> {
-        if database.has_column(self.0, "namespace")? {
-            return Ok(());
-        }
-        database.add_column(
-            self.0,
-            &Column {
-                name: "namespace".into(),
-                kind: ColumnType::Text,
-                nullable: true,
-            },
-        )?;
-        database.update(
-            self.0,
-            1,
-            &serde_json::from_value(serde_json::json!({
-                "namespace": spatie_laravel_contracts::database::Uuid::new_v4().to_string()
-            }))?,
-        )
-    }
-}
-
 impl Migration for CreatePermissionTables {
     fn name(&self) -> &'static str {
         "create_permission_tables_v1"
@@ -45,18 +16,28 @@ impl Migration for CreatePermissionTables {
         let names = &self.0.table_names;
         database.create_table(&Table {
             name: names.cache_versions.clone(),
-            columns: vec![Column {
-                name: "revision".into(),
-                kind: ColumnType::Integer,
-                nullable: false,
-            }],
+            columns: vec![
+                Column {
+                    name: "revision".into(),
+                    kind: ColumnType::Integer,
+                    nullable: false,
+                },
+                Column {
+                    name: "namespace".into(),
+                    kind: ColumnType::Text,
+                    nullable: false,
+                },
+            ],
             unique: vec![],
         })?;
         database.insert(
             &names.cache_versions,
-            &serde_json::from_value(serde_json::json!({"revision": 0}))?,
+            &serde_json::from_value(serde_json::json!({
+                "revision": 0,
+                "namespace": spatie_laravel_contracts::database::Uuid::new_v4().to_string()
+            }))?,
         )?;
-        AddCacheNamespace(&names.cache_versions).up(database)
+        Ok(())
     }
 }
 
@@ -261,5 +242,13 @@ impl crate::Registrar<'_> {
             .open(&path)?
             .write_all(source.as_bytes())?;
         Ok(path)
+    }
+
+    pub fn upgrade_teams(&self) -> crate::Result<()> {
+        let config = self.config.clone();
+        self.database(|database| {
+            database.migrate(&[&AddTeamsFields(config.clone())])?;
+            Ok(())
+        })
     }
 }

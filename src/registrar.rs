@@ -20,7 +20,6 @@ pub(crate) struct State<'db> {
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Snapshot {
     revision: i64,
-    #[serde(default)]
     namespace: String,
     context: String,
     pub permissions: Vec<Permission>,
@@ -228,28 +227,11 @@ impl<'db> Registrar<'db> {
 
     pub fn migrate(&self) -> Result<()> {
         let mut state = self.lock()?;
-        state.database.migrate(&[
-            &CreatePermissionTables(self.config.clone()),
-            &crate::schema::AddCacheNamespace(&self.config.table_names.cache_versions),
-        ])?;
+        state
+            .database
+            .migrate(&[&CreatePermissionTables(self.config.clone())])?;
         self.cache.forget(&self.config.cache_key)?;
         Ok(())
-    }
-
-    pub fn upgrade_teams(&self) -> Result<()> {
-        if !self.config.teams {
-            return Err(Error::TeamsNotEnabled);
-        }
-        self.lock()?
-            .database
-            .migrate(&[&crate::schema::AddCacheNamespace(
-                &self.config.table_names.cache_versions,
-            )])?;
-        let config = self.config.clone();
-        self.database(|database| {
-            database.migrate(&[&crate::AddTeamsFields(config.clone())])?;
-            Ok(())
-        })
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, State<'db>>> {

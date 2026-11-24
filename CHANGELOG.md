@@ -3,7 +3,6 @@
 ## Unreleased
 
 - Isolate cached grants by a persisted database namespace as well as revision and configuration.
-- Upgrade existing revision tables without changing grants; refresh older cached snapshots.
 
 ## 0.1.0
 
