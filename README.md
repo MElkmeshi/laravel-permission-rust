@@ -1,4 +1,4 @@
-# Associate users with roles and permissions
+# Associate users with permissions and roles
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-permission-rust/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-permission-rust/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE.md)
