@@ -1,0 +1,56 @@
+# Querying users and bulk assignment
+
+Scopes accept a real Laravel `Builder<Account>` and return a builder. Existing filters,
+ordering, limits and pagination stay on that builder. Morph identity comes from the account
+model's metadata, while the scope supplies the guard and team.
+
+```no_run
+use laravel::model::model;
+use spatie_permission::{PermissionRegistrar, Scope, Subject};
+# #[model(table = "accounts")] pub struct Account { pub id: i64, pub email: String }
+
+# async fn example() -> laravel::Result<()> {
+let registrar = PermissionRegistrar::default();
+let scope = Scope { guard: "web", team: None };
+
+let writers = registrar.query_role(
+    &scope, &["writer".into()], false, Account::query(),
+).await?.order_by(Account::email).limit(20).get().await?;
+
+let editors = registrar.query_permission(
+    &scope, &["edit articles".into()], false, Account::query(),
+).await?.filter(Account::email.ends_with("@example.test")).get().await?;
+
+let without_roles = registrar.query_without_roles(&scope, Account::query())?.get().await?;
+let loaded = registrar.models_with_relations(&scope, Account::query()).await?;
+
+let writer = registrar.find_role("writer", "web", None).await?;
+let assignments = registrar.role(&writer).await?;
+assignments.assign_to_model_ids([42, 81], "account", None).await?;
+let desired = Subject::new("account", 81, "web");
+assignments.sync_models(&[desired.clone()], None).await?;
+assert_eq!(assignments.models("account", None).await?.len(), 1);
+assignments.remove_from_models(&[desired]).await?;
+# Ok(()) }
+```
+
+`query_role` and `query_permission` match any supplied role or permission. Set `without` to
+`true` to exclude those matches. An empty input matches nobody, or everybody when excluding.
+Unknown names return an error. Permission scopes include both direct and role-inherited grants;
+they match persisted permission identities, not arbitrary wildcard ability strings.
+
+`models_with_relations` batch loads roles and direct permissions for the selected models.
+It returns each model with `roles` and `permissions` lists, using five queries regardless of
+the number of selected users. Role and permission model query filters still apply. Native
+role-permission relations remain available for further eager loading.
+
+Bulk assignment methods accept trusted `Subject` values or explicit model IDs and a morph
+alias. These are administrative APIs; they do not authenticate an ID or check user existence.
+For interactive command-line assignment, use the [console command](commands.md), which loads
+the configured account model. Never pass unchecked HTTP input into bulk assignment.
+
+`assign_to_models`, `remove_from_models` and `sync_models` run in real transactions and emit
+the same optional assignment events as individual user helpers. `sync_models(subjects, team)`
+replaces this role's users across morph types in the selected team only. Every desired subject
+must have that team and the role's guard. Other roles and teams are untouched; an empty list
+clears only the selected team. Validation or database failures roll back the entire operation.

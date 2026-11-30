@@ -1,0 +1,48 @@
+# Roles and permissions
+
+```no_run
+use spatie_permission::{Identifier, PermissionConfig, PermissionRegistrar, Subject};
+
+# async fn example() -> laravel::Result<()> {
+let registrar = PermissionRegistrar::new(PermissionConfig { teams: true, ..Default::default() })?;
+let edit = registrar.create_permission("edit articles", "web").await?;
+let writer = registrar.create_role("writer", "web", Some("17")).await?;
+writer.give_permission_to(&edit).await?;
+
+let user = registrar.user(Subject::new("account", 42, "web").for_team(17))?;
+user.assign_role(&writer).await?;
+user.give_permission_to(&edit).await?;
+assert!(user.has_role("writer").await?);
+assert!(user.has_permission_to(&edit).await?);
+assert!(user.has_all_permissions(["edit articles"]).await?);
+assert_eq!(user.get_all_permissions().await?.len(), 1);
+
+user.revoke_permission_to(&edit).await?;
+assert!(user.has_permission_to(&edit).await?); // Still inherited from writer.
+writer.revoke_permission_to(&edit).await?;
+assert!(!user.has_permission_to(&edit).await?);
+user.sync_roles(Vec::<Identifier>::new()).await?;
+# Ok(()) }
+```
+
+Role/Permission arguments are reloaded. Integers are IDs; strings, including `"123"`, are names.
+An unknown permission errors in `has_permission_to`; `check_permission_to` returns false only for
+that expected missing-permission case. It does not swallow database errors. Sync resolves every
+input before changing assignments and runs in a native transaction/savepoint.
+
+Guards partition permissions and roles. `guard_name` is not a session-guard selector. Subject
+guard and persisted model guard must agree. Teams must be enabled in `PermissionConfig` before
+using `for_team`. Global roles have an empty `team_id`; team-specific roles are visible only in
+that team, and assignments of global roles are still scoped to the user's current team. When
+both share a name, lookup prefers the team-specific role. An explicit empty team ID is invalid.
+The application must validate team membership before constructing the context.
+
+Set `enable_wildcard_permission: true` to use grants such as `articles.*.create,edit`. They match
+`articles.17.edit` but not `articles.17.delete`. Prefix grants imply descendants. Requested names
+need not have a separate row in wildcard mode. Empty dot/comma parts are invalid.
+
+Use native model relations for inverse role-permission queries and eager loading, for example
+`writer.permissions().query().get().await?` or `permission.roles().query().get().await?`. Native
+relation writes are lower-level operations; use the package helpers when guard validation is
+needed. Application transactions can combine account changes and package calls using
+`laravel::db::transaction(async |_| { ... })`.

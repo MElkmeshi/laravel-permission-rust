@@ -1,26 +1,43 @@
----
-title: Testing
-weight: 20
----
+# Integration tests
 
-Run these checks from the repository root, including the bundled framework workspace:
+Run from the package root with Rust 1.99+, Cargo, a linker and the native dependencies needed
+to build SQLite. The lockfile is committed; CI must use `--locked`.
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-cargo test --locked --workspace --all-targets --all-features
-cargo test --locked --workspace --doc --all-features
-cargo doc --locked --workspace --no-deps --all-features
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --all-targets --locked
+cargo test --doc --locked
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
 cargo audit --deny warnings
 ```
 
-Set `RUSTDOCFLAGS` to `-D warnings` for the documentation command. README and guide examples participate in doctests.
+`tests/support/mod.rs` creates a fresh real framework application per test and a temporary
+file-backed SQLite database. `tests/migrations` registers the package migration plus a real
+authenticatable account table. The fixture executes the framework's `migrate` console command;
+it does not call a fake migration trait or hand-build substitute permission tables.
 
-Check the minimum supported Rust version:
+`tests/permissions.rs` checks inheritance, real inverse relations, duplicates, persistence after
+opening a second application, guard/team/morph isolation, atomic failed sync, outer rollback and
+nested savepoints, real cache invalidation, direct native ORM changes, backend errors, wildcards
+and cascading deletes. `tests/web.rs` submits real credentials to `Auth::attempt`, then carries
+the response's encrypted cookies into actual web requests. It checks guest rejection, invalid
+passwords, authorized and denied users, native policy methods and their `before` override,
+empty middleware, guard isolation, and grant/revoke changes within an existing session.
 
-```sh
-cargo +1.89.0 test --locked --workspace --all-targets --all-features
-cargo +1.89.0 test --locked --workspace --doc --all-features
-```
+The same suite runs the native console parser/command runner, including idempotent creates,
+account lookup, invalid-input rollback, team arguments, help and cache reset. Query tests compose
+native builders with role/permission predicates, exclusions, filters, limits and eager loading.
+Bulk assignment tests cover multiple morph types and rollback when one subject is invalid.
 
-Install `cargo-audit` with `cargo install cargo-audit --locked`. The audit requires access to the RustSec advisory database. CI runs stable checks on Linux, macOS and Windows, with separate MSRV and security audit jobs on Linux.
+`tests/custom_models.rs` repeats the integration for UUID and ULID application models: renamed
+tables and columns, custom primary-key names, extra fields, timestamps, scoped permission
+queries, native inverse relations, console assignment and password/session-authenticated HTTP.
+Both model sets use registered migrations against fresh file-backed SQLite databases.
+
+The HTTP suite uses Laravel's in-process request testing API. It executes web middleware,
+routing, database-backed user loading, sessions and error handling without opening a TCP socket.
+It does not use `acting_as` or inject a principal into a substitute request type.
+
+CI runs formatting, warning-free Clippy, tests and rustdoc on stable Linux/macOS/Windows, plus
+Rust 1.99 and dependency audit jobs on Linux. Other database backends are not tested.

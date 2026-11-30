@@ -2,8 +2,14 @@
 
 ## Unreleased
 
-- Isolate cached grants by a persisted database namespace as well as revision and configuration.
+- Replace the bundled framework stand-in with `laravel-rust` 0.1.0. Requires Rust 1.99+.
+- Use real async models, many-to-many relations, migrations, application transactions,
+  session authentication, typed policies and route middleware.
+- Replace stand-in tests with file-backed SQLite and authenticated HTTP integration tests.
+- Register native console commands and provide composable model query scopes and bulk assignment.
+- Support application-owned models with integer, UUID, ULID or string keys and native relations.
 
 ## 0.1.0
 
-Initial v1 port with roles, permissions, guards, teams, wildcard permissions, caching, middleware and commands. Includes replacement models, configurable schemas, UUID/ULID keys, database scopes, shared transactions, route/controller/template integration and team-upgrade migrations. See [PARITY.md](PARITY.md) for framework additions and deliberate differences.
+Initial private implementation with roles, permissions, guards, teams, wildcard permissions,
+caching, middleware and commands.

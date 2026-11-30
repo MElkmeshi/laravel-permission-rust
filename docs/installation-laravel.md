@@ -1,42 +1,45 @@
----
-title: Installation
-weight: 4
----
+# Install and connect the application
 
-## Runtime requirements
+Use the dependencies and migration in the [README](../README.md). Rust 1.99+ is required by
+the framework. Nothing is published from this repository.
 
-See [prerequisites](prerequisites.md) for toolchain, model and database requirements. The runtime contracts are bundled in `framework/`.
+Your account model must implement Laravel's `Model` and `Authenticatable`. Use the framework
+derive and real provider. This is the same setup the integration tests use:
 
-## Installing
+```no_run
+use laravel::{Application, auth::{Authenticatable, RememberToken}, hash::PasswordHash, model::{self, model}};
+use spatie_permission::PermissionRegistrar;
 
-1. Consult the **Prerequisites** page for important considerations regarding your **User** models!
-2. Configuration is a `PermissionConfig` value owned by your application.
-3. You can **install the package via a Cargo path dependency**:
+#[model(table = "accounts")]
+#[derive(Authenticatable)]
+pub struct Account {
+    pub id: i64,
+    pub email: String,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+}
 
-   ```toml
-   [dependencies]
-   spatie-permission = { path = "../laravel-permission-rust" }
-   ```
+let app = Application::configure()
+    .with_services(|services| { services.instance(PermissionRegistrar::default()); })
+    .with_auth(|auth, _| { auth.session::<model::Users<Account>>(); })
+    .with_commands(|commands, _| {
+        spatie_permission::register_commands::<Account, spatie_permission::Role>(commands);
+    })
+    .create();
+```
 
-4. Bind a configured `PermissionRegistrar` in the framework container before registering `PermissionServiceProvider`. See `examples/artisan.rs` for a complete application.
-5. No publishing command is required. `CreatePermissionTables` is a framework `Migration` and can be included in your application's migration list.
-6. BEFORE RUNNING MIGRATIONS
-   - **If you are using UUIDs**, see the Advanced section of the docs on UUID steps.
-   - **If you are going to use the TEAMS features** set `teams: true` in `PermissionConfig`.
-   - If you supply a database cache adapter, install its tables first.
-7. Choose a cache key unique to the application and permission database. Do not share snapshots between tenant databases.
-8. **Run the migrations** with `registrar.migrate()`.
-9. **Use a subject for your User model**:
+Create your `accounts` table in its own registered migration, with an ID, unique email,
+password and remember token. Configure the SQLite connection with `DB_CONNECTION=sqlite` and
+`DATABASE_URL=sqlite://app.sqlite?mode=rwc`. Real web routes need `APP_KEY` for encrypted cookies.
+The framework's `.for_testing(...)` generates a test key; it is not a production key.
 
-   ```rust
-   # use spatie_permission::{PermissionRegistrar, Subject, Result};
-   # fn example(registrar: &PermissionRegistrar) -> Result<()> {
-   let user = registrar.user(Subject::new("User", 1, "web"))?;
-   # Ok(()) }
-   ```
+The package does not own the application or open a parallel database connection. Every query
+uses Laravel's current application context and its ambient transaction. Outside HTTP, use
+`app.scope(async || { ... })`. Register the permission migration once; it is not run by the
+registrar's constructor.
 
-10. Consult the **Basic Usage** section of the docs to get started using the features of this package.
-
-## Default config file contents
-
-The default configuration is declared in `src/config.rs`. Table and column names, replacement role/permission models, key types, timestamps, guard providers, teams, wildcard permissions, events, gate permission registration, cache key, and cache expiration are configurable. Use `with_role_model` and `with_permission_model` for replacement models, as described in Extending.
+The default models use integer role and permission keys. For application-owned models, UUIDs,
+ULIDs, custom columns or timestamps, see [custom models and IDs](models-and-ids.md). Use the same
+model selection for the registrar, migration, commands and middleware.

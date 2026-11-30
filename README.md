@@ -1,80 +1,79 @@
-# Associate users with permissions and roles
+# Roles and permissions
 
-[![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-permission-rust/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-permission-rust/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE.md)
+Private, unpublished integration with `laravel-rust` **0.1.0**. Requires Rust **1.99+**.
+Keep this repository and its documentation private. Do not publish the crate or announce it.
 
-This package allows you to manage user permissions and roles in a database.
+`Role` and `Permission` are Laravel models;
+their relations, queries, migrations, cache store, authentication and middleware run on the
+published framework. No framework source is vendored or patched.
 
-## Support us
-
-[<img src="https://spatie.be/github-ad-image/spatie-permission.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/spatie-permission)
-
-We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
-
-We highly appreciate you sending us a postcard from your hometown, mentioning which of our package(s) you are using. You'll find our address on [our contact page](https://spatie.be/about-us). We publish all received postcards on [our virtual postcard wall](https://spatie.be/open-source/postcards).
-
-## Installation
-
-Requires Rust 1.89 or newer, edition 2024, and a C compiler for bundled SQLite. This private package is not published on crates.io. Use a local path dependency:
+## Install
 
 ```toml
 [dependencies]
+laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-sqlite"] }
 spatie-permission = { path = "../laravel-permission-rust" }
 ```
 
-## Usage
-
-The Rust port uses the package-facing contracts in `framework/`. The permission library depends on those contracts, not on the SQLite implementation. Replace the framework adapter without changing role and permission rules.
+Add a forward migration, for example `database/migrations/2026_11_30_000000_permissions.rs`:
 
 ```rust
+pub async fn migrate(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Result<()> {
+    spatie_permission::migrate(tx).await
+}
+```
+
+Register your migrations with
+`.with_migrations(laravel::db::migrations!("database/migrations"))`, then run the application's
+`migrate` command. Application accounts remain your own real Laravel models and tables.
+
+## Assign and check permissions
+
+Run these operations inside an application handler or `app.scope(async || { ... })`.
+
+```no_run
 use spatie_permission::{PermissionRegistrar, Subject};
 
-# fn example(registrar: &PermissionRegistrar) -> spatie_permission::Result<()> {
-    let role = registrar.create_role("writer", "web", None)?;
-    let permission = registrar.create_permission("edit articles", "web")?;
-    registrar.role(&role)?.give_permission_to(&permission)?;
+# async fn example() -> laravel::Result<()> {
+let registrar = PermissionRegistrar::default();
+let writer = registrar.create_role("writer", "web", None).await?;
+let edit = registrar.create_permission("edit articles", "web").await?;
+writer.give_permission_to(&edit).await?;
 
-    let user = registrar.user(Subject::new("User", 1, "web"))?;
-    user.assign_role("writer")?;
-    assert!(user.has_permission_to("edit articles")?);
+let user = registrar.user(Subject::new("account", 42, "web"))?;
+user.assign_role(&writer).await?;
+assert!(user.has_permission_to("edit articles").await?);
+assert_eq!(writer.permissions().query().get().await?.len(), 1);
 # Ok(()) }
 ```
 
-Start with the [v1 documentation](docs/_index.md). [PARITY.md](PARITY.md) records implemented behavior, framework additions and deliberate differences. This package is not published on crates.io. Compatibility with an unavailable replacement framework has not been tested.
+Prefer `registrar.for_model(&authenticated_account)?` when you have an authenticated model.
+It uses Laravel's `Model::META.morph` and `Authenticatable::auth_id`. A `Subject` alone does not
+authenticate anyone. Do not build one from an unvalidated request parameter.
 
-## Testing
+See [installation and HTTP integration](docs/installation-laravel.md),
+[usage](docs/basic-usage.md), [policies and middleware](docs/authorization.md),
+[querying users and bulk assignment](docs/querying-users.md),
+[console commands](docs/commands.md), [custom models and IDs](docs/models-and-ids.md),
+[cache and events](docs/cache-and-events.md), and [tests](docs/testing.md).
+
+## Verification
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --all-targets --locked
-cargo test --workspace --doc --locked
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --all-targets --locked
+cargo test --doc --locked
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
 cargo audit --deny warnings
 ```
 
-CI runs stable checks on Linux, macOS and Windows, with separate MSRV and security audit jobs on Linux. Documentation examples are also compiled and dependency advisories are checked with `cargo audit`.
+The integration suite migrates a file-backed SQLite database through Laravel's migration
+runner. HTTP tests check real password login, encrypted session cookies, guest rejection,
+role and direct grants, revocation, guard isolation, and native policy authorization. They do
+not use `acting_as`, a mock database, or a substitute router.
 
-## Changelog
+## Credits and license
 
-See [CHANGELOG.md](CHANGELOG.md).
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/).
-
-Using an AI coding agent? Load Apollo's [rust-best-practices skill](https://github.com/apollographql/skills/tree/main/skills/rust-best-practices) when writing or reviewing code in this package.
-
-## Security Vulnerabilities
-
-Report vulnerabilities privately using the instructions in [SECURITY.md](SECURITY.md).
-
-## Credits
-
-The API and documentation are based on [spatie/laravel-permission](https://github.com/spatie/laravel-permission), copyright Spatie, under the MIT license. Source revisions and framework additions are recorded in [PARITY.md](PARITY.md).
-
-- [Freek Van der Herten](https://github.com/freekmurze)
-- [All contributors](https://github.com/spatie/laravel-permission-rust/graphs/contributors)
-
-## License
-
-The MIT License (MIT). See [LICENSE.md](LICENSE.md).
+Based on [spatie/laravel-permission](https://github.com/spatie/laravel-permission).
+Copyright Spatie. [MIT license](LICENSE.md).

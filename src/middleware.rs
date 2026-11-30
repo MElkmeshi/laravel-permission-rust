@@ -1,0 +1,98 @@
+use crate::{Registrar, Role, RoleModel, Subject};
+use laravel::{
+    auth::Authenticatable,
+    http::{Middleware, Next, Request, Response},
+    model::Model,
+};
+use std::marker::PhantomData;
+
+#[derive(Debug, Clone, Copy)]
+pub enum MiddlewareKind {
+    Role,
+    Permission,
+    RoleOrPermission,
+}
+
+/// Install after Laravel's `Authenticate` (or `Authenticate::via`). This never authenticates
+/// a user from a caller-supplied ID or from a header itself.
+#[derive(Debug, Clone)]
+pub struct PermissionMiddleware<U, R: RoleModel = Role> {
+    registrar: Registrar<R>,
+    names: Vec<String>,
+    kind: MiddlewareKind,
+    guard: String,
+    team: Option<String>,
+    user: PhantomData<fn() -> U>,
+}
+
+impl<U, R: RoleModel> PermissionMiddleware<U, R> {
+    pub fn new(
+        registrar: Registrar<R>,
+        kind: MiddlewareKind,
+        names: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        let guard = registrar.config().default_guard.clone();
+        Self {
+            registrar,
+            names: names.into_iter().map(Into::into).collect(),
+            kind,
+            guard,
+            team: None,
+            user: PhantomData,
+        }
+    }
+
+    /// Selects a permission namespace, not a Laravel authentication guard.
+    pub fn guard(mut self, guard: impl Into<String>) -> Self {
+        self.guard = guard.into();
+        self
+    }
+
+    /// Use only a team the application has validated for this route.
+    pub fn team(mut self, team: impl ToString) -> Self {
+        self.team = Some(team.to_string());
+        self
+    }
+}
+
+impl<U: Model + Authenticatable, R: RoleModel> Middleware for PermissionMiddleware<U, R>
+where
+    U::Id: ToString,
+{
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let model = request
+            .user::<U>()
+            .await?
+            .ok_or_else(|| laravel::abort(401))?;
+        let mut subject = Subject::for_model(&model, &self.guard);
+        subject.team_id = self.team.clone();
+        let user = self.registrar.user(subject)?;
+        for name in &self.names {
+            if matches!(
+                self.kind,
+                MiddlewareKind::Role | MiddlewareKind::RoleOrPermission
+            ) {
+                match user.has_role(name.clone()).await {
+                    Ok(true) => return Ok(next.run(request).await),
+                    Err(error)
+                        if !matches!(
+                            error.downcast_ref::<crate::Error>(),
+                            Some(crate::Error::RoleDoesNotExist(..))
+                        ) =>
+                    {
+                        return Err(error);
+                    }
+                    _ => {}
+                }
+            }
+            if matches!(
+                self.kind,
+                MiddlewareKind::Permission | MiddlewareKind::RoleOrPermission
+            ) && user.check_permission_to(name.clone()).await?
+            {
+                return Ok(next.run(request).await);
+            }
+        }
+        Err(laravel::abort(403))
+    }
+}

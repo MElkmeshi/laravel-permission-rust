@@ -14,9 +14,7 @@ impl Wildcard for WildcardPermission {
             .split('.')
             .any(|part| part.split(',').any(|subpart| subpart.trim().is_empty()))
         {
-            return Err(Error::WildcardPermissionNotProperlyFormatted(
-                permission.into(),
-            ));
+            return Err(Error::WildcardPermissionNotProperlyFormatted(permission.into()).into());
         }
         Ok(())
     }

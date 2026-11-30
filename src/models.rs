@@ -1,96 +1,204 @@
-use serde::{Deserialize, Serialize};
-use spatie_laravel_contracts::database::{Key, Model, Ulid, Uuid};
+use laravel::{
+    auth::Authenticatable,
+    db::{
+        Builder,
+        schema::{Blueprint, ColumnDefinition},
+    },
+    model::{BelongsToMany, Column, ManyToMany, Model, ModelKey, create, model},
+};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Permission {
-    pub id: Option<Key>,
-    pub name: String,
-    pub guard_name: String,
+/// Native model key types supported by the package's migration builder.
+pub trait PermissionKey: ModelKey + Ord {
+    fn column<'a>(table: &'a mut Blueprint, name: &str, primary: bool) -> &'a mut ColumnDefinition;
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Role {
-    pub id: Option<Key>,
-    pub name: String,
-    pub guard_name: String,
-    /// Empty means a global role. A nonempty value identifies its team.
-    pub team_id: String,
+impl PermissionKey for i64 {
+    fn column<'a>(table: &'a mut Blueprint, name: &str, primary: bool) -> &'a mut ColumnDefinition {
+        let column = table.big_integer(name);
+        if primary {
+            column.auto_increment();
+        }
+        column
+    }
 }
 
-macro_rules! model {
-    ($model:ty, $table:literal) => {
-        impl Model for $model {
-            const TABLE: &'static str = $table;
-            fn id(&self) -> Option<i64> {
-                self.id.and_then(Key::integer)
-            }
-            fn set_id(&mut self, id: i64) {
-                self.id = Some(id.into());
-            }
-            fn key(&self) -> Option<Key> {
-                self.id
-            }
-            fn set_key(&mut self, key: Key) -> spatie_laravel_contracts::Result<()> {
-                self.id = Some(key);
-                Ok(())
+macro_rules! text_key {
+    ($key:ty, $column:ident) => {
+        impl PermissionKey for $key {
+            fn column<'a>(
+                table: &'a mut Blueprint,
+                name: &str,
+                primary: bool,
+            ) -> &'a mut ColumnDefinition {
+                let column = table.$column(name);
+                if primary {
+                    column.primary();
+                }
+                column
             }
         }
     };
 }
-model!(Permission, "permissions");
-model!(Role, "roles");
+text_key!(laravel::str::Uuid, uuid);
+text_key!(laravel::str::Ulid, ulid);
+text_key!(String, string);
 
-/// A typed key avoids PHP's ambiguity between numeric permission names and IDs.
-#[derive(Debug, Clone)]
-pub enum Identifier {
-    Name(String),
-    Id(Key),
-    Permission(Permission),
-    Role(Role),
+/// Bind the package to an application's actual Laravel model and typed columns.
+pub trait GrantModel: Model<Key: PermissionKey> + std::fmt::Debug {
+    const NAME: Column<Self, String>;
+    const GUARD: Column<Self, String>;
+    fn query() -> Builder<Self>;
+    fn additional_columns(_table: &mut Blueprint) {}
+
+    fn grant_key(&self) -> Self::Key {
+        Self::META.key.get(self).clone()
+    }
+    fn grant_name(&self) -> &str {
+        Self::NAME.get(self)
+    }
+    fn grant_guard(&self) -> &str {
+        Self::GUARD.get(self)
+    }
 }
 
-impl From<&str> for Identifier {
+pub trait PermissionModel: GrantModel + laravel::model::IntoKeys<Self> {
+    const MODEL_PERMISSIONS: &'static str = "model_has_permissions";
+    fn create_permission(
+        name: &str,
+        guard: &str,
+    ) -> impl Future<Output = laravel::Result<Self>> + Send;
+    fn identifier(&self) -> Identifier<Self::Key> {
+        Identifier::Permission {
+            id: self.grant_key(),
+            guard: self.grant_guard().into(),
+        }
+    }
+}
+
+pub trait RoleModel: GrantModel {
+    type Permission: PermissionModel<Key = Self::Key>;
+    const TEAM: Column<Self, String>;
+    const MODEL_ROLES: &'static str = "model_has_roles";
+    const ROLE_PERMISSIONS: &'static str = "role_has_permissions";
+    fn create_role(
+        name: &str,
+        guard: &str,
+        team: &str,
+    ) -> impl Future<Output = laravel::Result<Self>> + Send;
+    fn permission_relation(&self) -> ManyToMany<Self, Self::Permission>;
+    fn identifier(&self) -> Identifier<Self::Key> {
+        Identifier::Role {
+            id: self.grant_key(),
+            guard: self.grant_guard().into(),
+        }
+    }
+}
+
+/// A persisted permission. Use the real ORM for queries and model lifecycle events.
+#[model(table = "permissions")]
+pub struct Permission {
+    pub id: i64,
+    pub name: String,
+    pub guard_name: String,
+    #[belongs_to_many(
+        table = "role_has_permissions",
+        foreign_join_key = "permission_id",
+        related_join_key = "role_id"
+    )]
+    pub roles: BelongsToMany<Role>,
+}
+
+/// A persisted role; an empty team ID denotes a global role.
+#[model(table = "roles")]
+pub struct Role {
+    pub id: i64,
+    pub name: String,
+    pub guard_name: String,
+    pub team_id: String,
+    #[belongs_to_many(
+        table = "role_has_permissions",
+        foreign_join_key = "role_id",
+        related_join_key = "permission_id"
+    )]
+    pub permissions: BelongsToMany<Permission>,
+}
+
+impl GrantModel for Role {
+    const NAME: Column<Self, String> = Self::name;
+    const GUARD: Column<Self, String> = Self::guard_name;
+    fn query() -> Builder<Self> {
+        Self::query()
+    }
+}
+impl RoleModel for Role {
+    type Permission = Permission;
+    const TEAM: Column<Self, String> = Self::team_id;
+    async fn create_role(name: &str, guard: &str, team: &str) -> laravel::Result<Self> {
+        create!(Role {
+            name,
+            guard_name: guard,
+            team_id: team
+        })
+        .await
+    }
+    fn permission_relation(&self) -> ManyToMany<Self, Permission> {
+        self.permissions()
+    }
+}
+impl GrantModel for Permission {
+    const NAME: Column<Self, String> = Self::name;
+    const GUARD: Column<Self, String> = Self::guard_name;
+    fn query() -> Builder<Self> {
+        Self::query()
+    }
+}
+impl PermissionModel for Permission {
+    async fn create_permission(name: &str, guard: &str) -> laravel::Result<Self> {
+        create!(Permission {
+            name,
+            guard_name: guard
+        })
+        .await
+    }
+}
+
+/// Strings are names; typed keys use `Id`. Model arguments are reloaded before use.
+#[derive(Debug, Clone)]
+pub enum Identifier<K = i64> {
+    Name(String),
+    Id(K),
+    Role { id: K, guard: String },
+    Permission { id: K, guard: String },
+}
+
+impl<K> From<&str> for Identifier<K> {
     fn from(value: &str) -> Self {
         Self::Name(value.into())
     }
 }
-impl From<String> for Identifier {
+impl<K> From<String> for Identifier<K> {
     fn from(value: String) -> Self {
         Self::Name(value)
     }
 }
 impl From<i64> for Identifier {
     fn from(value: i64) -> Self {
-        Self::Id(value.into())
-    }
-}
-impl From<Key> for Identifier {
-    fn from(value: Key) -> Self {
         Self::Id(value)
-    }
-}
-impl From<Uuid> for Identifier {
-    fn from(value: Uuid) -> Self {
-        Self::Id(value.into())
-    }
-}
-impl From<Ulid> for Identifier {
-    fn from(value: Ulid) -> Self {
-        Self::Id(value.into())
-    }
-}
-impl From<&Permission> for Identifier {
-    fn from(value: &Permission) -> Self {
-        Self::Permission(value.clone())
     }
 }
 impl From<&Role> for Identifier {
     fn from(value: &Role) -> Self {
-        Self::Role(value.clone())
+        value.identifier()
+    }
+}
+impl From<&Permission> for Identifier {
+    fn from(value: &Permission) -> Self {
+        value.identifier()
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// An authorization identity, not evidence of authentication or team membership.
+#[derive(Debug, Clone)]
 pub struct Subject {
     pub model_type: String,
     pub id: String,
@@ -99,13 +207,21 @@ pub struct Subject {
 }
 
 impl Subject {
-    pub fn new(model_type: &str, id: impl ToString, guard: &str) -> Self {
+    pub fn new(model_type: impl Into<String>, id: impl ToString, guard: impl Into<String>) -> Self {
         Self {
             model_type: model_type.into(),
             id: id.to_string(),
             guard: guard.into(),
             team_id: None,
         }
+    }
+
+    /// Uses the ORM's morph alias and the authenticated model's key.
+    pub fn for_model<M: Model + Authenticatable>(model: &M, guard: &str) -> Self
+    where
+        M::Id: ToString,
+    {
+        Self::new(M::META.morph, model.auth_id(), guard)
     }
 
     pub fn for_team(mut self, team: impl ToString) -> Self {
