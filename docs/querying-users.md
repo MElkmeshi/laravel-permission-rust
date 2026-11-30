@@ -1,10 +1,15 @@
+---
+title: Querying users and bulk assignment
+weight: 5
+---
+
 # Querying users and bulk assignment
 
 Scopes accept a real Laravel `Builder<Account>` and return a builder. Existing filters,
 ordering, limits and pagination stay on that builder. Morph identity comes from the account
 model's metadata, while the scope supplies the guard and team.
 
-```no_run
+```rust,no_run
 use laravel::model::model;
 use spatie_permission::{PermissionRegistrar, Scope, Subject};
 # #[model(table = "accounts")] pub struct Account { pub id: i64, pub email: String }

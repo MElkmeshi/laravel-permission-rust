@@ -1,3 +1,8 @@
+---
+title: Integration tests
+weight: 9
+---
+
 # Integration tests
 
 Run from the package root with Rust 1.99+, Cargo, a linker and the native dependencies needed

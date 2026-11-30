@@ -1,3 +1,8 @@
+---
+title: Cache and events
+weight: 8
+---
+
 # Cache and events
 
 Authorization queries the real database on each check. Native ORM revocation or rename takes

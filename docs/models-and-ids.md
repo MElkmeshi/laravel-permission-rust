@@ -1,3 +1,8 @@
+---
+title: Custom models and IDs
+weight: 7
+---
+
 # Custom models and IDs
 
 `PermissionRegistrar` uses the supplied integer-keyed `Role` and `Permission` models.
@@ -9,7 +14,7 @@ factories must supply their own keys.
 This example uses UUIDs and different model, table and pivot names. These are native `#[model]`
 structs, with native typed columns and many-to-many relations:
 
-```no_run
+```rust,no_run
 use laravel::{db::Builder, model::{model, create, BelongsToMany, Column, ManyToMany}, str::Uuid};
 use spatie_permission::{GrantModel, PermissionModel, RoleModel, Registrar};
 

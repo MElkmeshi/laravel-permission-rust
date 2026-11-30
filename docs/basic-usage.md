@@ -1,6 +1,11 @@
+---
+title: Roles and permissions
+weight: 3
+---
+
 # Roles and permissions
 
-```no_run
+```rust,no_run
 use spatie_permission::{Identifier, PermissionConfig, PermissionRegistrar, Subject};
 
 # async fn example() -> laravel::Result<()> {

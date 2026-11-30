@@ -1,7 +1,15 @@
+---
+title: v1
+slogan: Associate users with roles and permissions
+githubUrl: https://github.com/spatie/laravel-permission-rust
+branch: main
+---
+
 # Permission integration
 
 Private documentation for the unpublished package using `laravel-rust` 0.1.0.
 
+- [Introduction](introduction.md)
 - [Install and connect the application](installation-laravel.md)
 - [Roles, permissions, teams and wildcards](basic-usage.md)
 - [Authenticated middleware and policies](authorization.md)

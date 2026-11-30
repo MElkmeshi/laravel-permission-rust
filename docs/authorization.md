@@ -1,10 +1,15 @@
+---
+title: Authenticated routes and policies
+weight: 4
+---
+
 # Authenticated routes and policies
 
 Use Laravel's real `routing.web`, session provider and `Authenticate` middleware. The package
 middleware asks the request for its authenticated model; it does not accept a user ID header.
 This route example compiles with the same account model as the installation page:
 
-```no_run
+```rust,no_run
 use laravel::{Application, auth::{Authenticatable, Authenticate, RememberToken}, hash::PasswordHash, model::model};
 use spatie_permission::{MiddlewareKind, PermissionMiddleware, PermissionRegistrar};
 # #[model(table = "accounts")] #[derive(Authenticatable)]
@@ -33,7 +38,7 @@ native login-page configuration redirects them. Authenticated denials are 403.
 Laravel 0.1.0 has typed policies, not a named gate registry. Integrate permission checks in a
 real policy method and let Laravel enforce its result:
 
-```no_run
+```rust,no_run
 use laravel::{auth::{Authenticatable, RememberToken, policy}, hash::PasswordHash, http::Request, model::model};
 use spatie_permission::PermissionRegistrar;
 # #[model(table = "accounts")] #[derive(Authenticatable)]

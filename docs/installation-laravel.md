@@ -1,12 +1,17 @@
+---
+title: Install and connect the application
+weight: 2
+---
+
 # Install and connect the application
 
-Use the dependencies and migration in the [README](../README.md). Rust 1.99+ is required by
+Use the dependencies and migration in the [README](https://github.com/spatie/laravel-permission-rust/blob/main/README.md). Rust 1.99+ is required by
 the framework. Nothing is published from this repository.
 
 Your account model must implement Laravel's `Model` and `Authenticatable`. Use the framework
 derive and real provider. This is the same setup the integration tests use:
 
-```no_run
+```rust,no_run
 use laravel::{Application, auth::{Authenticatable, RememberToken}, hash::PasswordHash, model::{self, model}};
 use spatie_permission::PermissionRegistrar;
 

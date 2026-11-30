@@ -1,3 +1,8 @@
+---
+title: Console commands
+weight: 6
+---
+
 # Console commands
 
 Register `register_commands::<Account, Role>(commands)` in the application's `.with_commands`
