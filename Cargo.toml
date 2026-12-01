@@ -5,7 +5,6 @@ edition = "2024"
 rust-version = "1.99"
 description = "Associate users with roles and permissions"
 license = "MIT"
-publish = false
 authors = ["Spatie <info@spatie.be>"]
 repository = "https://github.com/spatie/laravel-permission-rust"
 documentation = "https://github.com/spatie/laravel-permission-rust/tree/main/docs"
@@ -19,7 +18,7 @@ name = "spatie_permission"
 
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-sqlite"] }
-spatie-laravel-package-tools = { git = "https://github.com/spatie/laravel-package-tools-rust", rev = "f6bd3392e3376617a7835b898d9b4daeae54bf55" }
+spatie-laravel-package-tools = "0.1.0"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 
