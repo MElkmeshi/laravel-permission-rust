@@ -5,8 +5,13 @@ weight: 2
 
 # Install and connect the application
 
-Use the Git dependency and migration in the [README](https://github.com/spatie/laravel-permission-rust/blob/main/README.md).
-Rust 1.99+ is required by the framework. The crate is not published to crates.io.
+Install version 0.1.0 from crates.io and follow the migration setup in the [README](https://github.com/spatie/laravel-permission-rust/blob/main/README.md).
+Rust 1.99+ is required by the framework.
+
+```toml
+[dependencies]
+spatie-laravel-permission = "0.1.0"
+```
 
 Your account model must implement Laravel's `Model` and `Authenticatable`. Use the framework
 derive and real provider. This is the same setup the integration tests use:

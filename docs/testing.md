@@ -65,5 +65,5 @@ Rust 1.99 and dependency audit jobs on Linux. Other database backends are not te
 - `cargo test --doc` discovers every Markdown guide recursively. Database examples use a
   temporary SQLite database and execute the package migrations and operations they demonstrate.
 - `cargo package --list --locked` lists the included sources, guides and migration fixtures.
-  Full `cargo package` verification is unavailable while package-tools is a Git-only dependency.
-  Keep `publish = false`; use the Git installation shown in the README.
+  Version 0.1.0 and package-tools 0.1.0 are published on crates.io.
+  Run `cargo package --locked` to verify a registry archive without publishing it.
