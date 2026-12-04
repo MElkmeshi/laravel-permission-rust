@@ -95,7 +95,9 @@ pub fn application(directory: &TempDir, config: PermissionConfig) -> Application
                 },
             );
         })
-        .with_migrations(laravel::db::migrations!("tests/migrations"))
+        .with_migrations(laravel_rust_database_macros::migrations!(
+            "tests/migrations"
+        ))
         .with_auth(|auth, _| {
             auth.session::<model::Users<Account>>();
         })

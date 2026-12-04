@@ -46,8 +46,12 @@ fn application() -> Application {
         .with_config(|config, _| {
             config.cache.add_store("permissions", StoreConfig::Memory);
         })
-        .with_migrations(db::migrations!("tests/migrations"))
-        .with_migrations(db::migrations!("tests/team_migrations"))
+        .with_migrations(laravel_rust_database_macros::migrations!(
+            "tests/migrations"
+        ))
+        .with_migrations(laravel_rust_database_macros::migrations!(
+            "tests/team_migrations"
+        ))
         .refresh_database()
         .create()
 }

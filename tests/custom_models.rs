@@ -23,7 +23,7 @@ struct Credentials {
 }
 
 fn migrations() -> db::Migrations {
-    db::migrations!("tests/custom_migrations")
+    laravel_rust_database_macros::migrations!("tests/custom_migrations")
 }
 
 macro_rules! custom_models {
