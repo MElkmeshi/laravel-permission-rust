@@ -68,7 +68,9 @@ The locked PHP fixture uses Laravel 12 and `spatie/laravel-permission` 6.24.0. F
 cover PHP-created and Rust-created schemas, each with teams off and on. PHP creates real roles,
 permissions and direct/inherited assignments; Rust reads them, creates its own grants and
 syncs/revokes assignments; a fresh PHP process verifies those changes. API-guard grants,
-other-team assignments and NULL global roles are checked independently. Custom UUID/ULID
+other-team assignments and NULL global roles are checked independently. Another round trip
+warms PHP's database-cached permissions, changes grants from Rust with `with_php_cache`, and
+checks that a fresh PHP process reads them without a manual cache reset. Custom UUID/ULID
 models also test renamed pivot columns and string team keys.
 
 The live PHP test is opt-in locally so a Rust-only install can run the ordinary suite. CI

@@ -1,6 +1,6 @@
 use crate::{
-    Error, GrantModel, Identifier, PermissionConfig, PermissionKey, PermissionModel, Result, Role,
-    RoleModel, Subject, User,
+    Error, GrantModel, Identifier, PermissionConfig, PermissionKey, PermissionModel,
+    PhpPermissionCache, Result, Role, RoleModel, Subject, User,
 };
 use laravel::{auth::Authenticatable, cache, db, model::Model};
 use std::{fmt, future::Future, marker::PhantomData, pin::Pin, sync::Arc};
@@ -21,6 +21,7 @@ impl fmt::Debug for Before {
 pub struct Registrar<R: RoleModel> {
     pub(crate) config: PermissionConfig,
     pub(crate) before: Option<Before>,
+    php_cache: Option<PhpPermissionCache>,
     model: PhantomData<fn() -> R>,
 }
 
@@ -32,6 +33,7 @@ impl<R: RoleModel> Default for Registrar<R> {
         Self {
             config: PermissionConfig::default(),
             before: None,
+            php_cache: None,
             model: PhantomData,
         }
     }
@@ -50,6 +52,7 @@ impl<R: RoleModel> Registrar<R> {
         Ok(Self {
             config,
             before: None,
+            php_cache: None,
             model: PhantomData,
         })
     }
@@ -64,6 +67,14 @@ impl<R: RoleModel> Registrar<R> {
         Fut: Future<Output = Result<Option<bool>>> + Send + 'static,
     {
         self.before = Some(Before(Arc::new(move |subject| Box::pin(before(subject)))));
+        self
+    }
+
+    /// Also forget PHP laravel-permission's cache after role and permission changes commit.
+    /// Use this when a PHP application reads the same tables through a shared cache store.
+    #[must_use]
+    pub fn with_php_cache(mut self, cache: PhpPermissionCache) -> Self {
+        self.php_cache = Some(cache);
         self
     }
 
@@ -164,7 +175,9 @@ impl<R: RoleModel> Registrar<R> {
                 "Role `{name}` already exists for guard `{guard}`."
             )));
         }
-        R::create_role(name, guard, team_id).await
+        let role = R::create_role(name, guard, team_id).await?;
+        self.forget_php_cache().await?;
+        Ok(role)
     }
 
     /// Return the existing permission, creating it only when lookup reports absence.
@@ -286,13 +299,13 @@ impl<R: RoleModel> Registrar<R> {
             .filter(R::META.key.eq(role.grant_key()))
             .delete()
             .await?;
-        Ok(())
+        self.forget_php_cache().await
     }
 
     /// An administrative listing, never used to authorize a request.
     /// Direct ORM/SQL edits must explicitly reset this listing (or wait for its TTL).
     pub async fn cached_permission_names(&self, guard: &str) -> Result<Vec<String>> {
-        let store = self.cache_store()?;
+        let store = cache_store(self.config.cache_store.as_deref())?;
         let catalog: Vec<(String, String)> = match store.get(&self.config.cache_key).await? {
             Some(catalog) => catalog,
             None => {
@@ -324,21 +337,29 @@ impl<R: RoleModel> Registrar<R> {
     }
 
     /// Clears every catalog listing, including guards that no longer have permissions.
+    /// Also forgets PHP's cache when `with_php_cache` is configured.
     pub async fn forget_cached_permissions(&self) -> Result<()> {
         let key = self.config.cache_key.clone();
-        let store = self.cache_store()?;
+        let store = cache_store(self.config.cache_store.as_deref())?;
+        db::after_commit(move || async move {
+            store.forget(&key).await?;
+            Ok(())
+        })
+        .await?;
+        self.forget_php_cache().await
+    }
+
+    pub(crate) async fn forget_php_cache(&self) -> Result<()> {
+        let Some(php_cache) = &self.php_cache else {
+            return Ok(());
+        };
+        let key = php_cache.key_name().to_owned();
+        let store = cache_store(php_cache.store_name())?;
         db::after_commit(move || async move {
             store.forget(&key).await?;
             Ok(())
         })
         .await
-    }
-
-    fn cache_store(&self) -> Result<cache::Repository> {
-        match self.config.cache_store.as_deref() {
-            None | Some("default") => cache::manager().default_store(),
-            Some(name) => cache::store(name),
-        }
     }
 
     /// Polymorphic user tables cannot have a database foreign key to arbitrary user models.
@@ -357,6 +378,13 @@ impl<R: RoleModel> Registrar<R> {
             Ok(())
         })
         .await
+    }
+}
+
+fn cache_store(name: Option<&str>) -> Result<cache::Repository> {
+    match name {
+        None | Some("default") => cache::manager().default_store(),
+        Some(name) => cache::store(name),
     }
 }
 

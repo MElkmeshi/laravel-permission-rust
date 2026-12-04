@@ -231,7 +231,7 @@ impl<R: RoleModel> RoleAssignments<'_, R> {
                 )
                 .await?;
             }
-            Ok(())
+            self.registrar.forget_php_cache().await
         })
         .await
     }

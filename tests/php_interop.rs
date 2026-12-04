@@ -2,7 +2,8 @@
 
 use laravel::{Application, db};
 use spatie_permission::{
-    PermissionConfig, PermissionModel, Registrar, Role, RoleModel, Subject, TeamRole,
+    PermissionConfig, PermissionModel, PhpPermissionCache, Registrar, Role, RoleModel, Subject,
+    TeamRole,
 };
 use std::{path::Path, process::Command};
 
@@ -136,6 +137,39 @@ async fn php_and_rust_share_both_migrations_with_and_without_teams() -> laravel:
         round_trip::<Role>(false, php_schema).await?;
         round_trip::<TeamRole>(true, php_schema).await?;
     }
+    Ok(())
+}
+
+#[laravel::test]
+#[ignore = "Requires PHP SQLite and composer install --working-dir=tests/php"]
+async fn rust_grant_changes_forget_the_php_permission_cache() -> laravel::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("app.sqlite");
+    std::fs::File::create(&path)?;
+    php("seed", &path, false);
+    php("warm-cache", &path, false);
+    let app = Application::configure()
+        .for_testing(directory.path())
+        .with_env("DB_CONNECTION", "sqlite")
+        .with_env(
+            "DATABASE_URL",
+            format!("sqlite://{}?mode=rwc", path.display()),
+        )
+        .with_env("CACHE_PREFIX", "laravel_cache_")
+        .create();
+    app.scope(async || {
+        let registrar = Registrar::<Role>::new(PermissionConfig::default())?
+            .with_php_cache(PhpPermissionCache::new().store("database"));
+        let cached = registrar.create_permission("rust cached", "web").await?;
+        let writer = registrar.find_role("php writer", "web", None).await?;
+        registrar
+            .role(&writer)
+            .await?
+            .give_permission_to(cached.identifier())
+            .await
+    })
+    .await?;
+    php("verify-cache", &path, false);
     Ok(())
 }
 

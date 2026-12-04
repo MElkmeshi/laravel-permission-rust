@@ -21,10 +21,16 @@ names cannot populate the shared cache. Do not use that listing to make authoriz
 Cache backend errors propagate. A post-commit reset failure does not undo committed database writes.
 
 When PHP and Rust share a database/cache store, keep Rust's `spatie.permission.names` distinct
-from PHP's `spatie.permission.cache`. They contain different payload formats. A Rust write
-does not invalidate PHP's cache or loaded Eloquent relations. Reset PHP's permission cache
-(`php artisan permission:cache-reset`) and clear/reload its loaded role/permission relations
-after external grant changes, especially in long-running workers. Rust authorization itself
+from PHP's `spatie.permission.cache`. They contain different payload formats. By default a Rust
+write does not invalidate PHP's cache. To forget it after Rust creates or deletes roles and
+permissions, or changes a role's permissions, set `PERMISSION_PHP_CACHE_STORE` to the Laravel
+store that reaches PHP's `permission.cache.store` (`default` for the default store), with the
+same cache prefix. `PERMISSION_PHP_CACHE_KEY` overrides `spatie.permission.cache`. Without the
+provider, use `registrar.with_php_cache(PhpPermissionCache::new().store("redis"))`. Like PHP,
+user assignments do not reset this cache. The key is forgotten after the surrounding transaction
+commits. Without this option, reset PHP's permission cache (`php artisan permission:cache-reset`).
+Either way, clear/reload PHP's loaded role/permission relations after external grant changes,
+especially in long-running workers. Rust authorization itself
 reads current database rows and does not depend on this catalog.
 
 Set `events_enabled: true` to dispatch events through Laravel's real event dispatcher:

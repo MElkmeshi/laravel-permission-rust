@@ -4,6 +4,7 @@ use Illuminate\Config\Repository;
 use Illuminate\Cache\CacheServiceProvider;
 use Illuminate\Database\DatabaseServiceProvider;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Filesystem\FilesystemServiceProvider;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Carbon;
@@ -38,7 +39,10 @@ $app->instance('config', new Repository([
     'database' => ['default' => 'sqlite', 'connections' => ['sqlite' => [
         'driver' => 'sqlite', 'database' => $database, 'foreign_key_constraints' => true,
     ]]],
-    'cache' => ['default' => 'array', 'stores' => ['array' => ['driver' => 'array']]],
+    'cache' => ['default' => 'array', 'prefix' => 'laravel_cache_', 'stores' => [
+        'array' => ['driver' => 'array'],
+        'database' => ['driver' => 'database', 'table' => 'cache', 'connection' => null],
+    ]],
     'auth' => ['defaults' => ['guard' => 'web'], 'guards' => [
         'web' => ['driver' => 'session', 'provider' => 'users'],
         'api' => ['driver' => 'session', 'provider' => 'users'],
@@ -46,6 +50,9 @@ $app->instance('config', new Repository([
     'permission' => require __DIR__.'/vendor/spatie/laravel-permission/config/permission.php',
 ]));
 $app['config']->set('permission.teams', $teams);
+if (in_array($action, ['warm-cache', 'verify-cache'], true)) {
+    $app['config']->set('permission.cache.store', 'database');
+}
 Facade::setFacadeApplication($app);
 $app->register(DatabaseServiceProvider::class);
 $app->register(CacheServiceProvider::class);
@@ -90,6 +97,25 @@ if (in_array($action, ['seed', 'seed-existing'], true)) {
     }
     check($user->unsetRelations()->hasPermissionTo('php edit'), 'PHP seed must authorize inherited permission');
     echo "PHP seeded roles, permissions and pivots (teams=".(int) $teams.")\n";
+    exit;
+}
+
+if ($action === 'warm-cache') {
+    Schema::create('cache', function ($table) {
+        $table->string('key')->primary();
+        $table->mediumText('value');
+        $table->integer('expiration');
+    });
+    Permission::findByName('php edit', 'web');
+    check(Cache::store('database')->has('spatie.permission.cache'), 'PHP must cache its permissions');
+    echo "PHP cached its permissions\n";
+    exit;
+}
+
+if ($action === 'verify-cache') {
+    check(! Cache::store('database')->has('spatie.permission.cache'), 'Rust must forget the PHP permission cache');
+    check(Role::findByName('php writer', 'web')->hasPermissionTo('rust cached'), 'PHP must read Rust grants without a manual cache reset');
+    echo "PHP read Rust grants without a manual cache reset\n";
     exit;
 }
 

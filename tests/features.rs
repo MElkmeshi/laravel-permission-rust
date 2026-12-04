@@ -13,7 +13,7 @@ use spatie_permission::{
     AssignmentChanged, PermissionAttached, PermissionConfig, PermissionDetached, PermissionTo,
     Registrar, RoleAttached, RoleDetached, Subject, TeamRole as Role, Wildcard, WildcardPermission,
 };
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 type PermissionRegistrar = Registrar<Role>;
 
@@ -76,6 +76,16 @@ fn super_admin_application() -> Application {
                     Ok(super_admin.then_some(true))
                 }),
             );
+        })
+        .create()
+}
+
+fn php_cache_application() -> Application {
+    configure()
+        .with_env("PERMISSION_PHP_CACHE_STORE", "php")
+        .with_env("PERMISSION_PHP_CACHE_KEY", "php.permissions")
+        .with_config(|config, _| {
+            config.cache.add_store("php", StoreConfig::Memory);
         })
         .create()
 }
@@ -337,6 +347,44 @@ async fn before_callbacks_run_before_permission_abilities() -> laravel::Result<(
     assert!(user.can("missing").await?);
     assert!(!user.check_permission_to("edit").await?);
     assert!(!account.can(edit.team("2"), ()).await?);
+    Ok(())
+}
+
+// PHP: RefreshesPermissionCache and role permission changes forget PHP's permission cache.
+#[laravel::test(app = php_cache_application)]
+async fn php_permission_cache_is_forgotten_after_role_and_permission_changes_commit()
+-> laravel::Result<()> {
+    let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+    let php = cache::store("php")?;
+    let ttl = Duration::from_secs(60);
+    php.put("php.permissions", "stale", ttl).await?;
+    let role = registrar.create_role("writer", "web", None).await?;
+    assert!(php.get::<String>("php.permissions").await?.is_none());
+    php.put("php.permissions", "stale", ttl).await?;
+    let edit = registrar.create_permission("edit", "web").await?;
+    assert!(php.get::<String>("php.permissions").await?.is_none());
+    php.put("php.permissions", "stale", ttl).await?;
+    registrar
+        .user(Subject::new("account", 42, "web").for_team(1))?
+        .assign_role(&role)
+        .await?;
+    assert!(php.get::<String>("php.permissions").await?.is_some());
+    role.give_permission_to(&edit).await?;
+    assert!(php.get::<String>("php.permissions").await?.is_none());
+    php.put("php.permissions", "stale", ttl).await?;
+    let failed: laravel::Result<()> = db::transaction(async |_| {
+        role.revoke_permission_to(&edit).await?;
+        assert!(php.get::<String>("php.permissions").await?.is_some());
+        Err(laravel::Error::msg("rollback"))
+    })
+    .await;
+    assert!(failed.is_err());
+    assert!(php.get::<String>("php.permissions").await?.is_some());
+    registrar.delete_role(&role).await?;
+    assert!(php.get::<String>("php.permissions").await?.is_none());
+    php.put("php.permissions", "stale", ttl).await?;
+    registrar.delete_permission(&edit).await?;
+    assert!(php.get::<String>("php.permissions").await?.is_none());
     Ok(())
 }
 

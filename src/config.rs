@@ -27,6 +27,59 @@ pub struct PermissionConfig {
     pub wildcard: Arc<dyn Wildcard>,
 }
 
+/// PHP laravel-permission's cache, for applications that share grants with a PHP app.
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct PhpPermissionCache {
+    key: String,
+    store: Option<String>,
+}
+
+impl Default for PhpPermissionCache {
+    fn default() -> Self {
+        Self {
+            key: "spatie.permission.cache".into(),
+            store: None,
+        }
+    }
+}
+
+impl PhpPermissionCache {
+    /// PHP's default key, `spatie.permission.cache`, in the application's default store.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Match PHP's `permission.cache.key`.
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = key.into();
+        self
+    }
+
+    /// Select the Laravel store sharing PHP's `permission.cache.store`; `default` uses the default.
+    pub fn store(mut self, store: impl Into<String>) -> Self {
+        self.store = Some(store.into());
+        self
+    }
+
+    /// Enabled by `PERMISSION_PHP_CACHE_STORE`; `PERMISSION_PHP_CACHE_KEY` overrides the key.
+    pub fn from_env(env: &Env) -> Option<Self> {
+        let cache = Self::new().store(env.get::<String>("PERMISSION_PHP_CACHE_STORE")?);
+        Some(match env.get::<String>("PERMISSION_PHP_CACHE_KEY") {
+            Some(key) => cache.key(key),
+            None => cache,
+        })
+    }
+
+    pub(crate) fn key_name(&self) -> &str {
+        &self.key
+    }
+
+    pub(crate) fn store_name(&self) -> Option<&str> {
+        self.store.as_deref()
+    }
+}
+
 impl Default for PermissionConfig {
     fn default() -> Self {
         Self {
