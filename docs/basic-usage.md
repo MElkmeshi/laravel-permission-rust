@@ -66,6 +66,14 @@ never from a pivot column. Syncing a subject's grants preserves other guards' as
 `hasRole($name)` without a guard: it checks the name across every guard, still within the
 subject's model and team context.
 
+## Account helpers
+
+Import `HasRoles` to call role and permission checks and changes on an authenticatable model,
+as PHP's `HasRoles` trait does, for example `account.assign_role("writer").await?` or
+`account.has_permission_to("edit articles").await?`. Each call resolves the application's
+`PermissionRegistrar` and uses the default guard without a team. Use `registrar.for_model(&account)?`
+for other guards, teams, `TeamRole` or custom models.
+
 ## Teams
 
 Enable `PermissionConfig::teams` before migrating or using `for_team`. Install

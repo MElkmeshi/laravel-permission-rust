@@ -6,6 +6,7 @@
 - Add `Registrar::before`, a callback that runs before abilities and permission middleware, like PHP's `Gate::before`.
 - Add an opt-in `PhpPermissionCache` (`PERMISSION_PHP_CACHE_STORE`) to forget PHP's `spatie.permission.cache` after Rust role and permission changes commit.
 - Add `User::has_role_in_any_guard`, matching PHP's `hasRole($name)` without a guard.
+- Add a `HasRoles` extension trait for role and permission helpers on authenticatable models, using the application's `PermissionRegistrar`.
 
 ## 0.1.2
 

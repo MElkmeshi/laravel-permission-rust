@@ -21,6 +21,7 @@ mod commands;
 mod config;
 mod error;
 mod events;
+mod has_roles;
 mod middleware;
 mod models;
 mod permission_assignments;
@@ -39,6 +40,7 @@ pub use error::Error;
 pub use events::{
     AssignmentChanged, PermissionAttached, PermissionDetached, RoleAttached, RoleDetached,
 };
+pub use has_roles::HasRoles;
 pub use laravel::Result;
 pub use middleware::{MiddlewareKind, PermissionMiddleware};
 pub use models::{

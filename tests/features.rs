@@ -10,8 +10,9 @@ use laravel::{
     testing::MakesConsoleRequests,
 };
 use spatie_permission::{
-    AssignmentChanged, PermissionAttached, PermissionConfig, PermissionDetached, PermissionTo,
-    Registrar, RoleAttached, RoleDetached, Subject, TeamRole as Role, Wildcard, WildcardPermission,
+    AssignmentChanged, HasRoles, PermissionAttached, PermissionConfig, PermissionDetached,
+    PermissionTo, Registrar, RoleAttached, RoleDetached, Subject, TeamRole as Role, Wildcard,
+    WildcardPermission,
 };
 use std::{sync::Arc, time::Duration};
 
@@ -39,6 +40,14 @@ fn configure() -> laravel::foundation::ApplicationBuilder {
             "DATABASE_URL",
             "sqlite:////permission-tests/memory?mode=memory&cache=private",
         )
+        .with_migrations(laravel_rust_database_macros::migrations!(
+            "tests/migrations"
+        ))
+        .refresh_database()
+}
+
+fn team_configuration() -> laravel::foundation::ApplicationBuilder {
+    configure()
         .with_env("PERMISSION_EVENTS", "true")
         .with_env("PERMISSION_TEAMS", "true")
         .with_env("PERMISSION_CACHE_STORE", "permissions")
@@ -49,20 +58,16 @@ fn configure() -> laravel::foundation::ApplicationBuilder {
             config.cache.add_store("permissions", StoreConfig::Memory);
         })
         .with_migrations(laravel_rust_database_macros::migrations!(
-            "tests/migrations"
-        ))
-        .with_migrations(laravel_rust_database_macros::migrations!(
             "tests/team_migrations"
         ))
-        .refresh_database()
 }
 
 fn application() -> Application {
-    configure().create()
+    team_configuration().create()
 }
 
 fn super_admin_application() -> Application {
-    configure()
+    team_configuration()
         .with_services(|services| {
             services.instance(
                 PermissionRegistrar::new(PermissionConfig {
@@ -81,13 +86,65 @@ fn super_admin_application() -> Application {
 }
 
 fn php_cache_application() -> Application {
-    configure()
+    team_configuration()
         .with_env("PERMISSION_PHP_CACHE_STORE", "php")
         .with_env("PERMISSION_PHP_CACHE_KEY", "php.permissions")
         .with_config(|config, _| {
             config.cache.add_store("php", StoreConfig::Memory);
         })
         .create()
+}
+
+fn teamless_application() -> Application {
+    configure()
+        .with_providers(|providers| {
+            providers.add(spatie_permission::service_provider::<
+                Account,
+                spatie_permission::Role,
+            >());
+        })
+        .create()
+}
+
+// PHP: Traits/HasRolesTest.php and Traits/HasPermissionsTest.php call helpers on the model.
+#[laravel::test(app = teamless_application)]
+async fn account_models_check_and_change_their_own_grants() -> laravel::Result<()> {
+    let registrar = laravel::resolve::<spatie_permission::PermissionRegistrar>().await?;
+    let account = create!(Account {
+        email: "roles@example.test",
+        password: "secret",
+        super_admin: false
+    })
+    .await?;
+    let writer = registrar.create_role("writer", "web", None).await?;
+    let edit = registrar.create_permission("edit", "web").await?;
+    registrar.create_permission("publish", "web").await?;
+    writer.give_permission_to(&edit).await?;
+    account.assign_role(&writer).await?;
+    assert!(account.has_role("writer").await?);
+    assert!(account.has_any_role(["missing", "writer"]).await?);
+    assert!(!account.has_all_roles(["missing", "writer"]).await?);
+    assert_eq!(account.get_role_names().await?, ["writer"]);
+    assert!(account.has_permission_to("edit").await?);
+    assert!(account.check_permission_to(&edit).await?);
+    assert!(!account.check_permission_to("missing").await?);
+    assert!(account.has_permission_to("missing").await.is_err());
+    account.give_permission_to("publish").await?;
+    assert!(account.has_direct_permission("publish").await?);
+    assert!(!account.has_direct_permission("edit").await?);
+    assert!(account.has_all_permissions(["edit", "publish"]).await?);
+    assert!(account.has_any_permission(["missing", "edit"]).await?);
+    assert_eq!(account.get_permission_names().await?, ["publish"]);
+    assert_eq!(account.get_all_permissions().await?.len(), 2);
+    account.revoke_permission_to("publish").await?;
+    assert!(!account.has_direct_permission("publish").await?);
+    account.sync_permissions(["publish"]).await?;
+    assert_eq!(account.get_permission_names().await?, ["publish"]);
+    account.remove_role("writer").await?;
+    assert!(!account.has_role("writer").await?);
+    account.sync_roles([&writer]).await?;
+    assert!(registrar.for_model(&account)?.has_role(&writer).await?);
+    Ok(())
 }
 
 // PHP: Traits/HasRolesTest.php deleting a user detaches its grants.
