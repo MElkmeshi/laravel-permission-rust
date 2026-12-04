@@ -128,6 +128,7 @@ if ($action === 'verify') {
     check(! $user->hasRole('php writer'), 'PHP must see Rust role revocation');
     check(! $user->hasDirectPermission('php direct'), 'PHP must see Rust direct revocation');
     check($user->hasRole('api writer', 'api'), 'Rust sync must preserve the API guard');
+    check($user->hasRole('api writer'), 'PHP hasRole without a guard must match the API guard');
     check($user->hasDirectPermission(Permission::findByName('php direct', 'api')), 'Rust sync must preserve direct API grants');
     if ($teams) {
         check(Role::findByName('rust global', 'web')->team_id === null, 'Rust global roles must use NULL');

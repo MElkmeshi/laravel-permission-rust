@@ -168,6 +168,25 @@ impl<R: RoleModel> User<'_, R> {
             .await
     }
 
+    /// Check a role name in every guard, as PHP's `hasRole($name)` does without a guard.
+    /// The subject's model and team context still apply. Unknown names deny.
+    pub async fn has_role_in_any_guard(&self, name: &str) -> Result<bool> {
+        let team = self.subject.team_id.as_deref();
+        let roles = self
+            .registrar
+            .team_roles(R::query().filter(R::NAME.eq(name)), team)?
+            .select_column(R::META.key);
+        let assignments = db::table(R::MODEL_ROLES).filter(
+            col("model_type").eq(self.subject.model_type.clone())
+                & col(R::MODEL_MORPH_KEY).eq(R::ModelKey::parse(&self.subject.id)?)
+                & col(R::ROLE_PIVOT_KEY).is_in(roles),
+        );
+        self.registrar
+            .team_assignments(assignments, team)?
+            .exists()
+            .await
+    }
+
     /// Load assigned role names in primary-key order.
     pub async fn get_role_names(&self) -> Result<Vec<String>> {
         Ok(self
