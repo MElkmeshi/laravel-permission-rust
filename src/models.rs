@@ -337,6 +337,11 @@ impl From<&Permission> for Identifier {
         value.identifier()
     }
 }
+impl From<&&Permission> for Identifier {
+    fn from(value: &&Permission) -> Self {
+        value.identifier()
+    }
+}
 
 /// An authorization identity, not evidence of authentication or team membership.
 #[derive(Debug, Clone)]
