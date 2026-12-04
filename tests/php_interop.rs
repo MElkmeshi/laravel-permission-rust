@@ -104,6 +104,8 @@ async fn round_trip<R: RoleModel<Key = i64>>(teams: bool, php_schema: bool) -> l
             ..subject
         })?;
         assert!(api.has_role("api writer").await?);
+        assert!(!user.has_role("api writer").await?);
+        assert!(user.has_role_in_any_guard("api writer").await?);
         assert!(api.has_direct_permission("php direct").await?);
         if teams {
             let global = registrar.create_role("rust global", "web", None).await?;

@@ -62,6 +62,9 @@ use `registrar.role` when working with an explicit registrar or custom model set
 Guards partition permissions and roles. `guard_name` is not a session-guard selector. Subject
 guard and persisted model guard must agree. The guard comes from the role or permission row,
 never from a pivot column. Syncing a subject's grants preserves other guards' assignments.
+`has_role` checks the subject's guard only. `has_role_in_any_guard(name)` matches PHP's
+`hasRole($name)` without a guard: it checks the name across every guard, still within the
+subject's model and team context.
 
 ## Teams
 

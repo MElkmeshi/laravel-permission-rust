@@ -132,8 +132,15 @@ impl<R: RoleModel> Registrar<R> {
     }
 
     pub(crate) fn visible_roles(&self, guard: &str, team: Option<&str>) -> Result<db::Builder<R>> {
+        self.team_roles(R::query().filter(R::GUARD.eq(guard)), team)
+    }
+
+    pub(crate) fn team_roles(
+        &self,
+        query: db::Builder<R>,
+        team: Option<&str>,
+    ) -> Result<db::Builder<R>> {
         self.team(team)?;
-        let query = R::query().filter(R::GUARD.eq(guard));
         Ok(if self.config.teams {
             let column = db::col(R::TEAM.expect("validated by Registrar::new"));
             query.filter(match team {

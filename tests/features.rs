@@ -388,6 +388,31 @@ async fn php_permission_cache_is_forgotten_after_role_and_permission_changes_com
     Ok(())
 }
 
+// PHP: Traits/HasRolesTest.php checks a role name without a guard in every guard.
+#[laravel::test(app = application)]
+async fn role_names_can_be_checked_in_every_guard() -> laravel::Result<()> {
+    let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+    let api = registrar.create_role("admin", "api", None).await?;
+    registrar.create_role("editor", "web", Some("1")).await?;
+    let user = registrar.user(Subject::new("account", 42, "web").for_team(1))?;
+    registrar
+        .user(Subject::new("account", 42, "api").for_team(1))?
+        .assign_role(&api)
+        .await?;
+    assert!(!user.has_role("admin").await?);
+    assert!(user.has_role_in_any_guard("admin").await?);
+    assert!(!user.has_role_in_any_guard("editor").await?);
+    assert!(!user.has_role_in_any_guard("missing").await?);
+    assert!(!user.for_team(2)?.has_role_in_any_guard("admin").await?);
+    assert!(
+        !registrar
+            .user(Subject::new("other", 42, "web").for_team(1))?
+            .has_role_in_any_guard("admin")
+            .await?
+    );
+    Ok(())
+}
+
 // PHP: Models/RoleTest.php, Models/WildcardRoleTest.php, Traits/HasRolesTest.php.
 #[laravel::test(app = application)]
 async fn role_checks_and_events_use_the_selected_registrar_and_commit_boundaries()
