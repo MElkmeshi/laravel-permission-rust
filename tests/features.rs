@@ -485,6 +485,15 @@ async fn role_helpers_accept_permission_names_and_ids() -> laravel::Result<()> {
     role.revoke_permission_to(publish.id).await?;
     assert!(!assignments.has_any_permission([&edit, &publish]).await?);
     assert!(role.give_permission_to("missing").await.is_err());
+    let permissions = [&edit, &publish];
+    for permission in &permissions {
+        role.give_permission_to(permission).await?;
+    }
+    assert!(assignments.has_all_permissions(["edit", "publish"]).await?);
+    for permission in &permissions {
+        role.revoke_permission_to(permission).await?;
+    }
+    assert!(assignments.permissions().await?.is_empty());
     Ok(())
 }
 
