@@ -342,8 +342,11 @@ impl<R: RoleModel> RoleAssignments<'_, R> {
 macro_rules! role_helpers {
     ($role:ty) => {
         impl $role {
-            /// Grant through Laravel's actual many-to-many relation, checking both persisted guards.
-            pub async fn give_permission_to(&self, permission: &Permission) -> Result<()> {
+            /// Grant a permission model, name or ID, checking both persisted guards.
+            pub async fn give_permission_to(
+                &self,
+                permission: impl Into<Identifier>,
+            ) -> Result<()> {
                 laravel::resolve::<Registrar<Self>>()
                     .await?
                     .role(self)
@@ -365,8 +368,11 @@ macro_rules! role_helpers {
                     .await
             }
 
-            /// Detach a permission using the application's configured default-model registrar.
-            pub async fn revoke_permission_to(&self, permission: &Permission) -> Result<()> {
+            /// Detach a permission model, name or ID using the configured default-model registrar.
+            pub async fn revoke_permission_to(
+                &self,
+                permission: impl Into<Identifier>,
+            ) -> Result<()> {
                 laravel::resolve::<Registrar<Self>>()
                     .await?
                     .role(self)

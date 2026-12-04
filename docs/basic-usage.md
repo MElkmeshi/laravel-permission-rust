@@ -57,7 +57,8 @@ Unknown role names return false from role predicates. Assignment still requires 
 grants only; they never include inherited permissions. `registrar.role(&writer).await?` also has
 `has_permission_to`, `has_any_permission` and `has_all_permissions`, including wildcard checks.
 Convenience methods on the supplied `Role` resolve the application's configured registrar;
-use `registrar.role` when working with an explicit registrar or custom model set.
+use `registrar.role` when working with an explicit registrar or custom model set. Like
+`RoleAssignments`, `give_permission_to` and `revoke_permission_to` accept a permission, name or ID.
 
 Guards partition permissions and roles. `guard_name` is not a session-guard selector. Subject
 guard and persisted model guard must agree. The guard comes from the role or permission row,

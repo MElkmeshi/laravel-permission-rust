@@ -7,6 +7,7 @@
 - Add an opt-in `PhpPermissionCache` (`PERMISSION_PHP_CACHE_STORE`) to forget PHP's `spatie.permission.cache` after Rust role and permission changes commit.
 - Add `User::has_role_in_any_guard`, matching PHP's `hasRole($name)` without a guard.
 - Add a `HasRoles` extension trait for role and permission helpers on authenticatable models, using the application's `PermissionRegistrar`.
+- Accept permission names and IDs in `Role::give_permission_to` and `Role::revoke_permission_to`, as `RoleAssignments` does.
 
 ## 0.1.2
 

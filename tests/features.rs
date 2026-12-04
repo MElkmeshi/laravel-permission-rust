@@ -470,6 +470,24 @@ async fn role_names_can_be_checked_in_every_guard() -> laravel::Result<()> {
     Ok(())
 }
 
+// PHP: Models/RoleTest.php grants and revokes by permission name or ID.
+#[laravel::test(app = application)]
+async fn role_helpers_accept_permission_names_and_ids() -> laravel::Result<()> {
+    let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+    let role = registrar.create_role("writer", "web", None).await?;
+    let edit = registrar.create_permission("edit", "web").await?;
+    let publish = registrar.create_permission("publish", "web").await?;
+    role.give_permission_to("edit").await?;
+    role.give_permission_to(publish.id).await?;
+    let assignments = registrar.role(&role).await?;
+    assert!(assignments.has_all_permissions(["edit", "publish"]).await?);
+    role.revoke_permission_to("edit").await?;
+    role.revoke_permission_to(publish.id).await?;
+    assert!(!assignments.has_any_permission([&edit, &publish]).await?);
+    assert!(role.give_permission_to("missing").await.is_err());
+    Ok(())
+}
+
 // PHP: Models/RoleTest.php, Models/WildcardRoleTest.php, Traits/HasRolesTest.php.
 #[laravel::test(app = application)]
 async fn role_checks_and_events_use_the_selected_registrar_and_commit_boundaries()
