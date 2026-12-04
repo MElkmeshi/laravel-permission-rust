@@ -377,6 +377,17 @@ impl<R: RoleModel> User<'_, R> {
         }
     }
 
+    /// Authorize a permission like PHP's `$user->can()`: run the registrar's `before`
+    /// callback, then check direct and inherited grants. Unknown permissions deny.
+    pub async fn can(&self, permission: impl Into<Identifier<R::Key>>) -> Result<bool> {
+        if let Some(before) = &self.registrar.before
+            && let Some(allowed) = (before.0)(self.subject.clone()).await?
+        {
+            return Ok(allowed);
+        }
+        self.check_permission_to(permission).await
+    }
+
     /// Attach a persisted role idempotently in this guard and team context.
     pub async fn assign_role(&self, role: impl Into<Identifier<R::Key>>) -> Result<()> {
         self.assign_roles([role.into()]).await

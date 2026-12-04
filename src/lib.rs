@@ -16,6 +16,7 @@
 //! assert!(matches!(error.downcast_ref::<Error>(), Some(Error::EmptyField("default guard"))));
 //! ```
 mod assignments;
+mod authorization;
 mod commands;
 mod config;
 mod error;
@@ -31,6 +32,7 @@ mod user;
 mod wildcard;
 
 pub use assignments::RoleAssignments;
+pub use authorization::{PermissionTo, permission_to};
 pub use commands::register_commands;
 pub use config::PermissionConfig;
 pub use error::Error;

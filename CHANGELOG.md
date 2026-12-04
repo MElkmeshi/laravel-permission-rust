@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add `PermissionTo`/`permission_to`, a Laravel ability for `can` and `authorize` backed by permissions, and `User::can`.
+- Add `Registrar::before`, a callback that runs before abilities and permission middleware, like PHP's `Gate::before`.
+
 ## 0.1.2
 
 - Read and write PHP laravel-permission's schema, including guardless pivots, optional team columns and NULL global roles. Existing PHP tables can be shared without conversion.

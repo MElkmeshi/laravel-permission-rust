@@ -8,7 +8,8 @@ use laravel::{
 };
 use serde::Deserialize;
 use spatie_permission::{
-    AssignmentChanged, MiddlewareKind, PermissionConfig, PermissionMiddleware, Registrar, TeamRole,
+    AssignmentChanged, MiddlewareKind, PermissionConfig, PermissionMiddleware, Registrar, Subject,
+    TeamRole,
 };
 use std::sync::Mutex;
 use tempfile::TempDir;
@@ -59,6 +60,14 @@ impl ArticlePolicy {
             .check_permission_to("edit articles")
             .await
     }
+}
+
+async fn super_admin(subject: Subject) -> laravel::Result<Option<bool>> {
+    let id: i64 = subject.id.parse()?;
+    let account = Account::query().find(id).await?;
+    Ok(account
+        .is_some_and(|account| account.super_admin)
+        .then_some(true))
 }
 
 async fn edit(request: Request) -> laravel::Result<&'static str> {
@@ -134,6 +143,19 @@ pub fn application(directory: &TempDir, config: PermissionConfig) -> Application
                             .middleware(middleware);
                     }
                     route.get("/policy", edit);
+                    let before = PermissionMiddleware::<Account, TeamRole>::new(
+                        middleware_registrar.clone().before(super_admin),
+                        MiddlewareKind::Permission,
+                        ["missing"],
+                    );
+                    let before = if middleware_registrar.config().teams {
+                        before.team(1)
+                    } else {
+                        before
+                    };
+                    route
+                        .get("/super-admin", || async { "Super admin allowed" })
+                        .middleware(before);
                     for (path, team) in [("/team17", 17), ("/team29", 29)] {
                         route.get(path, || async { "Team allowed" }).middleware(
                             PermissionMiddleware::<Account, TeamRole>::new(

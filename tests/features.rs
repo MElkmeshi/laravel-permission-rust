@@ -1,15 +1,17 @@
 //! Provider configuration, assignment events, teams and custom wildcard behavior.
 
 use laravel::{
-    Application, cache,
+    Application,
+    auth::Authorizable,
+    cache,
     config::cache::StoreConfig,
     db, event,
     model::{create, model},
     testing::MakesConsoleRequests,
 };
 use spatie_permission::{
-    AssignmentChanged, PermissionAttached, PermissionConfig, PermissionDetached, Registrar,
-    RoleAttached, RoleDetached, Subject, TeamRole as Role, Wildcard, WildcardPermission,
+    AssignmentChanged, PermissionAttached, PermissionConfig, PermissionDetached, PermissionTo,
+    Registrar, RoleAttached, RoleDetached, Subject, TeamRole as Role, Wildcard, WildcardPermission,
 };
 use std::sync::Arc;
 
@@ -27,7 +29,7 @@ struct Account {
     pub super_admin: bool,
 }
 
-fn application() -> Application {
+fn configure() -> laravel::foundation::ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DB_CONNECTION", "sqlite")
@@ -53,6 +55,28 @@ fn application() -> Application {
             "tests/team_migrations"
         ))
         .refresh_database()
+}
+
+fn application() -> Application {
+    configure().create()
+}
+
+fn super_admin_application() -> Application {
+    configure()
+        .with_services(|services| {
+            services.instance(
+                PermissionRegistrar::new(PermissionConfig {
+                    teams: true,
+                    ..Default::default()
+                })
+                .unwrap()
+                .before(|subject: Subject| async move {
+                    let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+                    let super_admin = registrar.user(subject)?.has_role("super-admin").await?;
+                    Ok(super_admin.then_some(true))
+                }),
+            );
+        })
         .create()
 }
 
@@ -258,6 +282,61 @@ async fn application_config_and_container_bindings_override_provider_defaults()
     let invalid = laravel::config::Env::from_iter([("PERMISSION_TEAMS", "perhaps")]);
     PermissionConfig::from_env(&invalid);
     assert!(invalid.validate().is_err());
+    Ok(())
+}
+
+// PHP: GateTest.php authorizes permissions through Laravel's gate.
+#[laravel::test(app = application)]
+async fn permission_abilities_authorize_accounts_through_laravel() -> laravel::Result<()> {
+    let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+    let account = create!(Account {
+        email: "gate@example.test",
+        password: "secret",
+        super_admin: false
+    })
+    .await?;
+    let edit = PermissionTo::<Role>::new("edit").team("1");
+    assert!(!account.can(edit, ()).await?);
+    registrar.create_permission("edit", "web").await?;
+    assert!(!account.can(edit, ()).await?);
+    assert!(account.authorize(edit, ()).await.is_err());
+    registrar
+        .for_model(&account)?
+        .for_team(1)?
+        .give_permission_to("edit")
+        .await?;
+    assert!(account.can(edit, ()).await?);
+    account.authorize(edit, ()).await?;
+    assert!(!account.can(edit.team("2"), ()).await?);
+    assert!(!account.can(edit.guard("api"), ()).await?);
+    Ok(())
+}
+
+// PHP: Gate::before grants a super-admin role every ability.
+#[laravel::test(app = super_admin_application)]
+async fn before_callbacks_run_before_permission_abilities() -> laravel::Result<()> {
+    let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+    let account = create!(Account {
+        email: "admin@example.test",
+        password: "secret",
+        super_admin: false
+    })
+    .await?;
+    let edit = PermissionTo::<Role>::new("edit").team("1");
+    registrar.create_permission("edit", "web").await?;
+    assert!(!account.can(edit, ()).await?);
+    let admin = registrar.create_role("super-admin", "web", None).await?;
+    let user = registrar.user(Subject::new("account", account.id, "web").for_team(1))?;
+    user.assign_role(&admin).await?;
+    assert!(account.can(edit, ()).await?);
+    assert!(
+        account
+            .can(PermissionTo::<Role>::new("missing").team("1"), ())
+            .await?
+    );
+    assert!(user.can("missing").await?);
+    assert!(!user.check_permission_to("edit").await?);
+    assert!(!account.can(edit.team("2"), ()).await?);
     Ok(())
 }
 
