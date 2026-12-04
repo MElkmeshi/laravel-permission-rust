@@ -103,6 +103,14 @@ async fn credentials_session_cookies_authentication_permissions_and_policies() -
         .with_cookies_from(&admin)
         .await
         .assert_ok();
+    app.get("/super-admin")
+        .with_cookies_from(&admin)
+        .await
+        .assert_ok();
+    app.get("/super-admin")
+        .with_cookies_from(&writer)
+        .await
+        .assert_forbidden();
     app.get("/permission")
         .with_cookies_from(&admin)
         .await

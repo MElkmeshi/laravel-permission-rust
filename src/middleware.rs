@@ -88,7 +88,7 @@ where
             if matches!(
                 self.kind,
                 MiddlewareKind::Permission | MiddlewareKind::RoleOrPermission
-            ) && user.check_permission_to(name.as_str()).await?
+            ) && user.can(name.as_str()).await?
             {
                 return Ok(next.run(request).await);
             }

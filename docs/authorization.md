@@ -62,9 +62,45 @@ async fn edit(request: Request) -> laravel::Result<&'static str> {
 ```
 
 Install the package provider as shown in the installation page. The policy's
-`before` override applies only to that policy. Role/permission middleware remains an exact grant
-check and does not silently inherit a global super-admin bypass. The framework's `request.can`
+`before` override applies only to that policy. The framework's `request.can`
 and the user's `Authorizable::can` accept these same typed methods.
+
+## Permission abilities and a super-admin
+
+`permission_to(name)` is a Laravel ability for permissions, like PHP's gate integration. Pass it
+to `can`, `authorize` or `request.authorize` without writing a policy method. It resolves the
+application's `PermissionRegistrar`; use `PermissionTo::<TeamRole>::new(name)` for other models,
+and `.guard(...)` or `.team(...)` to select the grant context. Guests and unknown permissions deny.
+
+Laravel Rust has no global gate, so register PHP's `Gate::before` super-admin rule on the
+registrar. `Some(true)` allows, `Some(false)` denies and `None` checks the grants:
+
+```rust
+use laravel::auth::{Authenticatable, Authorizable, RememberToken};
+use laravel::{hash::PasswordHash, model::model};
+use spatie_permission::{PermissionConfig, PermissionRegistrar, Subject, permission_to};
+# #[model(table = "accounts")] #[derive(Authenticatable)]
+# pub struct Account { pub id: i64, pub email: String, #[serde(skip)] pub password: PasswordHash, #[serde(skip)] pub remember_token: Option<RememberToken> }
+
+fn registrar(config: PermissionConfig) -> laravel::Result<PermissionRegistrar> {
+    Ok(PermissionRegistrar::new(config)?.before(|subject: Subject| async move {
+        let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+        let super_admin = registrar.user(subject)?.has_role("Super Admin").await?;
+        Ok(super_admin.then_some(true))
+    }))
+}
+
+async fn publish(account: &Account) -> laravel::Result<&'static str> {
+    account.authorize(permission_to("publish articles"), ()).await?;
+    Ok("Published")
+}
+```
+
+Bind that registrar with `.with_services(|services| { services.instance(...); })`, which replaces
+the provider's registrar, and pass a registrar with the same callback to permission middleware.
+The callback runs for `permission_to`, `User::can` and the `Permission` and `RoleOrPermission`
+middleware, like PHP's `can` and `canAny`. `has_permission_to`, `check_permission_to`, role
+predicates and `Role` middleware remain exact grant checks.
 
 Required role/permission names are hidden in middleware errors by default. Opt in using
 `display_role_in_exception` or `display_permission_in_exception`. `RoleOrPermission` requires

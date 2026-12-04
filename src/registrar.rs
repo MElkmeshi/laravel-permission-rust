@@ -3,12 +3,24 @@ use crate::{
     RoleModel, Subject, User,
 };
 use laravel::{auth::Authenticatable, cache, db, model::Model};
-use std::marker::PhantomData;
+use std::{fmt, future::Future, marker::PhantomData, pin::Pin, sync::Arc};
+
+type BeforeFuture = Pin<Box<dyn Future<Output = Result<Option<bool>>> + Send>>;
+
+#[derive(Clone)]
+pub(crate) struct Before(pub(crate) Arc<dyn Fn(Subject) -> BeforeFuture + Send + Sync>);
+
+impl fmt::Debug for Before {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Before")
+    }
+}
 
 /// Uses Laravel's current application connection, including its ambient transactions.
 #[derive(Debug, Clone)]
 pub struct Registrar<R: RoleModel> {
     pub(crate) config: PermissionConfig,
+    pub(crate) before: Option<Before>,
     model: PhantomData<fn() -> R>,
 }
 
@@ -19,6 +31,7 @@ impl<R: RoleModel> Default for Registrar<R> {
     fn default() -> Self {
         Self {
             config: PermissionConfig::default(),
+            before: None,
             model: PhantomData,
         }
     }
@@ -36,8 +49,22 @@ impl<R: RoleModel> Registrar<R> {
         }
         Ok(Self {
             config,
+            before: None,
             model: PhantomData,
         })
+    }
+
+    /// Run a callback before `User::can`, `PermissionTo` and permission middleware checks,
+    /// like PHP's `Gate::before`. `Some(true)` allows, `Some(false)` denies and `None`
+    /// checks the subject's grants. Other permission and role predicates never call it.
+    #[must_use]
+    pub fn before<F, Fut>(mut self, before: F) -> Self
+    where
+        F: Fn(Subject) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<Option<bool>>> + Send + 'static,
+    {
+        self.before = Some(Before(Arc::new(move |subject| Box::pin(before(subject)))));
+        self
     }
 
     /// Read the immutable configuration shared by this registrar's contexts.
