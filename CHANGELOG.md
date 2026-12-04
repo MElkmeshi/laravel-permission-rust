@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 - Add `PermissionTo`/`permission_to`, a Laravel ability for `can` and `authorize` backed by permissions, and `User::can`.
 - Add `Registrar::before`, a callback that runs before abilities and permission middleware, like PHP's `Gate::before`.
@@ -8,6 +8,7 @@
 - Add `User::has_role_in_any_guard`, matching PHP's `hasRole($name)` without a guard.
 - Add a `HasRoles` extension trait for role and permission helpers on authenticatable models, using the application's `PermissionRegistrar`.
 - Accept permission names and IDs in `Role::give_permission_to` and `Role::revoke_permission_to`, as `RoleAssignments` does.
+- Preserve role helper calls with borrowed permission collections (`&&Permission`).
 
 ## 0.1.2
 

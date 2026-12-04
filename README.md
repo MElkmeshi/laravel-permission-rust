@@ -49,6 +49,19 @@ You can install the package with Cargo:
 cargo add spatie-laravel-permission
 ```
 
+## Checking permissions
+
+Import `HasRoles` to call helpers such as `account.assign_role("writer").await?` and
+`account.has_permission_to("edit articles").await?` on an authenticated model. These helpers use
+the application's `PermissionRegistrar` and default guard, without a team. Role permission
+helpers also accept names and IDs. See [basic usage](docs/basic-usage.md).
+
+For Laravel authorization, use `account.authorize(permission_to("edit articles"), ()).await?`
+with `laravel::auth::Authorizable` and `spatie_permission::permission_to` imported. An optional
+`Registrar::before` callback can allow a super-admin or deny a permission before checking grants.
+It applies to permission abilities and permission middleware, not to direct grant predicates or
+unrelated policies. See [authorization](docs/authorization.md).
+
 ## Sharing a database with PHP
 
 The tables match [spatie/laravel-permission](https://github.com/spatie/laravel-permission)'s PHP
@@ -62,8 +75,11 @@ a NULL team ID; each user assignment belongs to the selected team. See
 [installation](docs/installation-laravel.md), [teams](docs/basic-usage.md#teams) and
 [custom models](docs/models-and-ids.md).
 
-Keep the PHP and Rust cache keys separate. Rust reads authorization from the database, but
-PHP workers must reset PHP's permission cache and loaded relations after external changes.
+Keep the PHP and Rust cache keys separate. Rust reads authorization from the database. Set
+`PERMISSION_PHP_CACHE_STORE` to a shared store to invalidate PHP's permission cache after Rust
+role and permission changes commit. Match PHP's cache prefix and key; without this option,
+reset PHP's cache manually. PHP workers must still reload loaded role/permission relations.
+See [cache and events](docs/cache-and-events.md).
 Apps upgrading from Rust 0.1.0/0.1.1 need the [schema upgrade steps](docs/installation-laravel.md#upgrading-from-rust-010-or-011).
 
 ## Testing

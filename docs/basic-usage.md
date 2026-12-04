@@ -72,8 +72,10 @@ subject's model and team context.
 Import `HasRoles` to call role and permission checks and changes on an authenticatable model,
 as PHP's `HasRoles` trait does, for example `account.assign_role("writer").await?` or
 `account.has_permission_to("edit articles").await?`. Each call resolves the application's
-`PermissionRegistrar` and uses the default guard without a team. Use `registrar.for_model(&account)?`
-for other guards, teams, `TeamRole` or custom models.
+`PermissionRegistrar` and uses the default guard without a team. For teams, `TeamRole` or custom
+models, resolve the matching `Registrar<R>` and use `registrar.for_model(&account)?`. Select a
+team with `.for_team(id)?` when teams are enabled. For another guard, use
+`registrar.user(Subject::for_model(&account, "api"))?`.
 
 ## Teams
 

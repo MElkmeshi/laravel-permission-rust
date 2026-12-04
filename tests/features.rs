@@ -404,6 +404,28 @@ async fn before_callbacks_run_before_permission_abilities() -> laravel::Result<(
     assert!(user.can("missing").await?);
     assert!(!user.check_permission_to("edit").await?);
     assert!(!account.can(edit.team("2"), ()).await?);
+
+    user.give_permission_to("edit").await?;
+    let denied = (*registrar).clone().before(|_| async { Ok(Some(false)) });
+    let denied_user = denied.user(user.subject().clone())?;
+    assert!(denied_user.check_permission_to("edit").await?);
+    assert!(!denied_user.can("edit").await?);
+
+    let failing = (*registrar)
+        .clone()
+        .before(|_| async { Err(laravel::Error::msg("authorization failed")) });
+    let error = failing
+        .for_model(&account)?
+        .for_team(1)?
+        .can("edit")
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "authorization failed");
+    assert!(
+        !laravel::auth::Ability::<Account, (), ()>::check(edit, None, ())
+            .await?
+            .allowed()
+    );
     Ok(())
 }
 

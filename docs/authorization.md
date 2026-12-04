@@ -102,6 +102,11 @@ The callback runs for `permission_to`, `User::can` and the `Permission` and `Rol
 middleware, like PHP's `can` and `canAny`. `has_permission_to`, `check_permission_to`, role
 predicates and `Role` middleware remain exact grant checks.
 
+The callback receives the subject, including its guard and team, but not the permission name.
+It does not run for guests or unrelated Laravel policies. Use a policy's own `before` method
+when an override depends on that policy or its ability name. Callback and database errors
+propagate rather than becoming permission denials.
+
 Required role/permission names are hidden in middleware errors by default. Opt in using
 `display_role_in_exception` or `display_permission_in_exception`. `RoleOrPermission` requires
 both flags before revealing its shared list, so enabling one never discloses the other kind.

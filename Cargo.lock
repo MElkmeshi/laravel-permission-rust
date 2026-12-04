@@ -3111,7 +3111,7 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-permission"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "laravel-rust",
  "laravel-rust-database-macros 0.1.5",
