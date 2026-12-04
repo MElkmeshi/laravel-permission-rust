@@ -34,7 +34,7 @@ mod wildcard;
 pub use assignments::RoleAssignments;
 pub use authorization::{PermissionTo, permission_to};
 pub use commands::register_commands;
-pub use config::PermissionConfig;
+pub use config::{PermissionConfig, PhpPermissionCache};
 pub use error::Error;
 pub use events::{
     AssignmentChanged, PermissionAttached, PermissionDetached, RoleAttached, RoleDetached,

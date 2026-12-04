@@ -4,6 +4,7 @@
 
 - Add `PermissionTo`/`permission_to`, a Laravel ability for `can` and `authorize` backed by permissions, and `User::can`.
 - Add `Registrar::before`, a callback that runs before abilities and permission middleware, like PHP's `Gate::before`.
+- Add an opt-in `PhpPermissionCache` (`PERMISSION_PHP_CACHE_STORE`) to forget PHP's `spatie.permission.cache` after Rust role and permission changes commit.
 
 ## 0.1.2
 

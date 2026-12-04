@@ -1,4 +1,4 @@
-use crate::{PermissionConfig, Registrar, RoleModel, register_commands};
+use crate::{PermissionConfig, PhpPermissionCache, Registrar, RoleModel, register_commands};
 use laravel::{
     auth::Authenticatable,
     container::Inject,
@@ -17,10 +17,18 @@ where
     Package::new("permission")
         .config(|config, env| {
             config.set(PermissionConfig::from_env(env));
+            if let Some(php_cache) = PhpPermissionCache::from_env(env) {
+                config.set(php_cache);
+            }
         })
         .register(|app| {
             app.singleton(|app| async move {
-                Registrar::<R>::new(app.config().section::<PermissionConfig>().clone())
+                let registrar =
+                    Registrar::<R>::new(app.config().section::<PermissionConfig>().clone())?;
+                Ok(match app.config().get::<PhpPermissionCache>() {
+                    Some(php_cache) => registrar.with_php_cache(php_cache.clone()),
+                    None => registrar,
+                })
             });
             register_commands::<U, R>(app.commands());
             app.events().listen_at_dispatch(
