@@ -157,11 +157,14 @@ async fn rust_grant_changes_forget_the_php_permission_cache() -> laravel::Result
             "DATABASE_URL",
             format!("sqlite://{}?mode=rwc", path.display()),
         )
-        .with_env("CACHE_PREFIX", "laravel_cache_")
+        .with_env("CACHE_PREFIX", "rust_app_cache_")
         .create();
     app.scope(async || {
-        let registrar = Registrar::<Role>::new(PermissionConfig::default())?
-            .with_php_cache(PhpPermissionCache::new().store("database"));
+        let registrar = Registrar::<Role>::new(PermissionConfig::default())?.with_php_cache(
+            PhpPermissionCache::new()
+                .store("database")
+                .prefix("php_app_cache_"),
+        );
         let cached = registrar.create_permission("rust cached", "web").await?;
         let writer = registrar.find_role("php writer", "web", None).await?;
         registrar

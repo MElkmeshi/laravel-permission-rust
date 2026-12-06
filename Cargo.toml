@@ -16,6 +16,9 @@ include = ["/src/", "/tests/", "!/tests/php/vendor/", "/scripts/", "/build.rs", 
 [lib]
 name = "spatie_permission"
 
+[features]
+redis = ["laravel/redis"]
+
 [package.metadata.docs.rs]
 features = ["laravel/database-sqlite"]
 

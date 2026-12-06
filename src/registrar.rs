@@ -2,7 +2,7 @@ use crate::{
     Error, GrantModel, Identifier, PermissionConfig, PermissionKey, PermissionModel,
     PhpPermissionCache, Result, Role, RoleModel, Subject, User,
 };
-use laravel::{auth::Authenticatable, cache, db, model::Model};
+use laravel::{auth::Authenticatable, cache, config::cache::StoreConfig, db, model::Model};
 use std::{fmt, future::Future, marker::PhantomData, pin::Pin, sync::Arc};
 
 type BeforeFuture = Pin<Box<dyn Future<Output = Result<Option<bool>>> + Send>>;
@@ -357,14 +357,18 @@ impl<R: RoleModel> Registrar<R> {
     }
 
     pub(crate) async fn forget_php_cache(&self) -> Result<()> {
-        let Some(php_cache) = &self.php_cache else {
+        let Some(php_cache) = self.php_cache.clone() else {
             return Ok(());
         };
-        let key = php_cache.key_name().to_owned();
         let store = cache_store(php_cache.store_name())?;
         db::after_commit(move || async move {
-            store.forget(&key).await?;
-            Ok(())
+            match php_cache.prefixed_key() {
+                Some(key) => forget_unprefixed(store.name(), &key).await,
+                None => {
+                    store.forget(php_cache.key_name()).await?;
+                    Ok(())
+                }
+            }
         })
         .await
     }
@@ -392,6 +396,34 @@ fn cache_store(name: Option<&str>) -> Result<cache::Repository> {
     match name {
         None | Some("default") => cache::manager().default_store(),
         Some(name) => cache::store(name),
+    }
+}
+
+async fn forget_unprefixed(store: &str, key: &str) -> Result<()> {
+    match laravel::config().cache.stores.get(store) {
+        Some(StoreConfig::Database(database)) => {
+            let connection = match &database.connection {
+                Some(name) => db::connection(name)?,
+                None => db::default_connection()?,
+            };
+            connection
+                .table(database.table.as_str())
+                .filter(db::col("key").eq(key))
+                .delete()
+                .await?;
+            Ok(())
+        }
+        #[cfg(feature = "redis")]
+        Some(StoreConfig::Redis(redis)) => {
+            use laravel::redis::Commands as _;
+            laravel::redis::connection(&redis.connection)?
+                .del(key)
+                .await?;
+            Ok(())
+        }
+        _ => Err(laravel::Error::msg(format!(
+            "Cache store `{store}` cannot forget PHP's prefixed permission cache."
+        ))),
     }
 }
 

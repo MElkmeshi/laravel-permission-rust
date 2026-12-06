@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `PhpPermissionCache::prefix` (`PERMISSION_PHP_CACHE_PREFIX`) to forget PHP's permission cache when PHP's cache prefix differs from Rust's `CACHE_PREFIX`. Database stores are supported, and Redis stores with the new `redis` feature.
+
 ## 0.1.3
 
 - Add `PermissionTo`/`permission_to`, a Laravel ability for `can` and `authorize` backed by permissions, and `User::can`.

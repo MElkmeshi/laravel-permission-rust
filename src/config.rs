@@ -33,6 +33,7 @@ pub struct PermissionConfig {
 pub struct PhpPermissionCache {
     key: String,
     store: Option<String>,
+    prefix: Option<String>,
 }
 
 impl Default for PhpPermissionCache {
@@ -40,6 +41,7 @@ impl Default for PhpPermissionCache {
         Self {
             key: "spatie.permission.cache".into(),
             store: None,
+            prefix: None,
         }
     }
 }
@@ -62,13 +64,25 @@ impl PhpPermissionCache {
         self
     }
 
-    /// Enabled by `PERMISSION_PHP_CACHE_STORE`; `PERMISSION_PHP_CACHE_KEY` overrides the key.
+    /// Forget PHP's exact key, `prefix` followed by the key, instead of prefixing the key with this
+    /// application's `CACHE_PREFIX`. Use PHP's `cache.prefix`; for Redis, put the Redis
+    /// connection's `options.prefix` before it. Database and Redis stores support this.
+    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.prefix = Some(prefix.into());
+        self
+    }
+
+    /// Enabled by `PERMISSION_PHP_CACHE_STORE`; `PERMISSION_PHP_CACHE_KEY` overrides the key and
+    /// `PERMISSION_PHP_CACHE_PREFIX` sets [`prefix`](Self::prefix).
     pub fn from_env(env: &Env) -> Option<Self> {
-        let cache = Self::new().store(env.get::<String>("PERMISSION_PHP_CACHE_STORE")?);
-        Some(match env.get::<String>("PERMISSION_PHP_CACHE_KEY") {
-            Some(key) => cache.key(key),
-            None => cache,
-        })
+        let mut cache = Self::new().store(env.get::<String>("PERMISSION_PHP_CACHE_STORE")?);
+        if let Some(key) = env.get::<String>("PERMISSION_PHP_CACHE_KEY") {
+            cache = cache.key(key);
+        }
+        if let Some(prefix) = env.get::<String>("PERMISSION_PHP_CACHE_PREFIX") {
+            cache = cache.prefix(prefix);
+        }
+        Some(cache)
     }
 
     pub(crate) fn key_name(&self) -> &str {
@@ -77,6 +91,12 @@ impl PhpPermissionCache {
 
     pub(crate) fn store_name(&self) -> Option<&str> {
         self.store.as_deref()
+    }
+
+    pub(crate) fn prefixed_key(&self) -> Option<String> {
+        self.prefix
+            .as_deref()
+            .map(|prefix| format!("{prefix}{}", self.key))
     }
 }
 

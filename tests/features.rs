@@ -429,6 +429,44 @@ async fn before_callbacks_run_before_permission_abilities() -> laravel::Result<(
     Ok(())
 }
 
+#[cfg(feature = "redis")]
+fn php_redis_cache_application() -> Application {
+    team_configuration()
+        .with_env("CACHE_PREFIX", "rust_app_cache_")
+        .with_env("PERMISSION_PHP_CACHE_STORE", "redis")
+        .with_env("PERMISSION_PHP_CACHE_KEY", "permission-rust-test.cache")
+        .with_env(
+            "PERMISSION_PHP_CACHE_PREFIX",
+            "php_app_database_php_app_cache_",
+        )
+        .create()
+}
+
+// PHP: RedisStore keys are the Redis connection prefix, then cache.prefix, then the key.
+#[cfg(feature = "redis")]
+#[laravel::test(app = php_redis_cache_application)]
+#[ignore = "Requires Redis at REDIS_URL"]
+async fn php_cache_prefix_forgets_the_exact_php_redis_key() -> laravel::Result<()> {
+    use laravel::redis::Commands as _;
+    let registrar = laravel::resolve::<PermissionRegistrar>().await?;
+    let rust = cache::store("redis")?;
+    let mut redis = laravel::redis::connection("cache")?;
+    let php_key = "php_app_database_php_app_cache_permission-rust-test.cache";
+    redis.set(php_key, "stale").await?;
+    rust.put(
+        "permission-rust-test.cache",
+        "rust",
+        Duration::from_secs(60),
+    )
+    .await?;
+    registrar.create_role("writer", "web", None).await?;
+    let php_key_exists = redis.exists(php_key).await?;
+    let rust_key_exists = rust.forget("permission-rust-test.cache").await?;
+    assert!(!php_key_exists);
+    assert!(rust_key_exists);
+    Ok(())
+}
+
 // PHP: RefreshesPermissionCache and role permission changes forget PHP's permission cache.
 #[laravel::test(app = php_cache_application)]
 async fn php_permission_cache_is_forgotten_after_role_and_permission_changes_commit()

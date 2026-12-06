@@ -69,8 +69,10 @@ cover PHP-created and Rust-created schemas, each with teams off and on. PHP crea
 permissions and direct/inherited assignments; Rust reads them, creates its own grants and
 syncs/revokes assignments; a fresh PHP process verifies those changes. API-guard grants,
 other-team assignments and NULL global roles are checked independently. Another round trip
-warms PHP's database-cached permissions, changes grants from Rust with `with_php_cache`, and
-checks that a fresh PHP process reads them without a manual cache reset. Custom UUID/ULID
+warms PHP's database-cached permissions under its own cache prefix, changes grants from Rust with
+`with_php_cache` and PHP's prefix, and checks that a fresh PHP process reads them without a manual
+cache reset. With Redis running, `cargo test --test features --all-features --locked -- --include-ignored`
+also checks that the `redis` feature forgets PHP's exact Redis key. Custom UUID/ULID
 models also test renamed pivot columns and string team keys.
 
 The live PHP test is opt-in locally so a Rust-only install can run the ordinary suite. CI

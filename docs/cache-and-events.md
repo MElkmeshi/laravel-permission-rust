@@ -24,9 +24,14 @@ When PHP and Rust share a database/cache store, keep Rust's `spatie.permission.n
 from PHP's `spatie.permission.cache`. They contain different payload formats. By default a Rust
 write does not invalidate PHP's cache. To forget it after Rust creates or deletes roles and
 permissions, or changes a role's permissions, set `PERMISSION_PHP_CACHE_STORE` to the Laravel
-store that reaches PHP's `permission.cache.store` (`default` for the default store), with the
-same cache prefix. `PERMISSION_PHP_CACHE_KEY` overrides `spatie.permission.cache`. Without the
-provider, use `registrar.with_php_cache(PhpPermissionCache::new().store("redis"))`. Like PHP,
+store that reaches PHP's `permission.cache.store` (`default` for the default store).
+`PERMISSION_PHP_CACHE_KEY` overrides `spatie.permission.cache`. The key gets this application's
+`CACHE_PREFIX`, so it only reaches PHP when both prefixes match. Otherwise set
+`PERMISSION_PHP_CACHE_PREFIX` to PHP's `cache.prefix` and Rust forgets that exact key instead,
+from a database or Redis store. PHP's Redis store also puts the Redis connection's
+`options.prefix` (`REDIS_PREFIX`, such as `app_database_`) before it, so include it:
+`app_database_app_cache_`. Redis needs this package's `redis` feature. Without the provider, use
+`registrar.with_php_cache(PhpPermissionCache::new().store("redis").prefix("app_database_app_cache_"))`. Like PHP,
 user assignments do not reset this cache. The key is forgotten after the surrounding transaction
 commits. Without this option, reset PHP's permission cache (`php artisan permission:cache-reset`).
 Either way, clear/reload PHP's loaded role/permission relations after external grant changes,

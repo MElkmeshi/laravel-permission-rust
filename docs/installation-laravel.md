@@ -128,7 +128,8 @@ defaults; application `.with_services` bindings may replace `Registrar<Role>` en
 - `PERMISSION_CACHE_SECONDS`: catalog TTL in seconds, `86400`.
 - `PERMISSION_CACHE_STORE`: named Laravel cache store, unset or `default` uses the application default.
 - `PERMISSION_PHP_CACHE_STORE`: forget PHP's permission cache in this store after grant changes, unset
-  to disable. `PERMISSION_PHP_CACHE_KEY`: PHP's cache key, `spatie.permission.cache`. See [cache](cache-and-events.md).
+  to disable. `PERMISSION_PHP_CACHE_KEY`: PHP's cache key, `spatie.permission.cache`.
+  `PERMISSION_PHP_CACHE_PREFIX`: PHP's full key prefix, unset to use Rust's `CACHE_PREFIX`. See [cache](cache-and-events.md).
 
 Select models with provider generics and native model traits, not runtime class-name strings.
 Set `PermissionConfig::wildcard` to an `Arc<dyn Wildcard>` for custom interpretation.
