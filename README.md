@@ -77,8 +77,8 @@ a NULL team ID; each user assignment belongs to the selected team. See
 
 Keep the PHP and Rust cache keys separate. Rust reads authorization from the database. Set
 `PERMISSION_PHP_CACHE_STORE` to a shared store to invalidate PHP's permission cache after Rust
-role and permission changes commit. Match PHP's cache prefix and key; without this option,
-reset PHP's cache manually. PHP workers must still reload loaded role/permission relations.
+role and permission changes commit. Match PHP's key, and set `PERMISSION_PHP_CACHE_PREFIX` when
+PHP's cache prefix differs from Rust's; without this option, reset PHP's cache manually. PHP workers must still reload loaded role/permission relations.
 See [cache and events](docs/cache-and-events.md).
 Apps upgrading from Rust 0.1.0/0.1.1 need the [schema upgrade steps](docs/installation-laravel.md#upgrading-from-rust-010-or-011).
 

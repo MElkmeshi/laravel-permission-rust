@@ -39,7 +39,7 @@ $app->instance('config', new Repository([
     'database' => ['default' => 'sqlite', 'connections' => ['sqlite' => [
         'driver' => 'sqlite', 'database' => $database, 'foreign_key_constraints' => true,
     ]]],
-    'cache' => ['default' => 'array', 'prefix' => 'laravel_cache_', 'stores' => [
+    'cache' => ['default' => 'array', 'prefix' => 'php_app_cache_', 'stores' => [
         'array' => ['driver' => 'array'],
         'database' => ['driver' => 'database', 'table' => 'cache', 'connection' => null],
     ]],
