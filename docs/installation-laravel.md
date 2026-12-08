@@ -61,7 +61,7 @@ registrar's constructor.
 In a new application, register a migration file in your application's migrations directory:
 
 ```rust,no_run
-pub async fn up(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn up(tx: &mut laravel::db::Transaction<'_>) -> laravel::Result<()> {
     spatie_permission::migrate(tx).await
 }
 ```
